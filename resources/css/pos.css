@@ -968,6 +968,29 @@ button.pos-customer-trigger:hover {
     min-height: 75px;
     resize: vertical;
 }
+.pos-photo-field {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+}
+.pos-photo-preview {
+    flex: none;
+    width: 76px;
+    height: 76px;
+    border-radius: 8px;
+}
+.pos-photo-controls {
+    min-width: 0;
+    flex: 1;
+}
+.pos-photo-controls .pos-muted {
+    margin: 4px 0;
+    font-size: 11px;
+}
+.pos-photo-controls button {
+    font-size: 12px;
+    cursor: pointer;
+}
 .pos-form input[type='checkbox'] {
     accent-color: var(--pos-forest);
     width: 16px;

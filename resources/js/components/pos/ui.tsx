@@ -298,15 +298,29 @@ const images = new Set([
 
 export function ProductImage({
     image,
+    url,
     className = '',
 }: {
     image: string | null;
+    url?: string | null;
     className?: string;
 }) {
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const uploaded = url && failedUrl !== url ? url : null;
+    const source =
+        uploaded ||
+        (image && images.has(image) ? `/images/${image}.webp` : null);
+
     return (
         <span className={`pos-product-image ${className}`}>
-            {image && images.has(image) ? (
-                <img src={`/images/${image}.webp`} alt="" />
+            {source ? (
+                <img
+                    src={source}
+                    alt=""
+                    onError={
+                        uploaded ? () => setFailedUrl(uploaded) : undefined
+                    }
+                />
             ) : (
                 <Package size={28} strokeWidth={1.25} />
             )}

@@ -16,6 +16,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('checkout', [CheckoutController::class, 'index'])
             ->middleware(['can:create sales', 'can:create payments', 'can:view products'])->name('checkout');
         Route::post('checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+        Route::get('product-images/{product}', [CatalogController::class, 'image'])
+            ->middleware('can:view products')->name('products.image');
         Route::middleware(['can:create sales', 'can:create payments', 'can:view customers'])->group(function (): void {
             Route::get('checkout/customers', [CheckoutCustomerController::class, 'index'])->name('checkout.customers');
             Route::get('checkout/customers/{customer}', [CheckoutCustomerController::class, 'show'])

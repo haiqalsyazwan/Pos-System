@@ -1,6 +1,6 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import ActionDialog from '@/components/pos/action-dialog';
 import type { Choice, PageData } from '@/components/pos/types';
 import {
@@ -151,11 +151,34 @@ function Editor({
             ];
         }),
     );
-    const form = useForm<Record<string, string | boolean>>({
+    const form = useForm<Record<string, string | boolean | File | null>>({
         ...defaults,
         is_active: selected?.is_active ?? true,
+        ...(resource === 'products'
+            ? { image: null, remove_image: false }
+            : {}),
     });
     const url = `/catalog/${resource}`;
+    const fileInput = useRef<HTMLInputElement>(null);
+    const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const file = form.data.image;
+    const existingImage =
+        typeof selected?.image_key === 'string' ? selected.image_key : null;
+    const existingUrl =
+        typeof selected?.image_url === 'string' ? selected.image_url : null;
+
+    function fieldValue(key: string) {
+        const value = form.data[key];
+        return typeof value === 'string' ? value : '';
+    }
+
+    useEffect(() => {
+        return () => {
+            if (previewUrl) {
+                URL.revokeObjectURL(previewUrl);
+            }
+        };
+    }, [previewUrl]);
 
     return (
         <Modal
@@ -167,16 +190,18 @@ function Editor({
                 className="pos-form"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (selected) {
-                        form.put(`${url}/${selected.id}`, {
-                            preserveScroll: true,
-                            onSuccess: close,
+                    const options = { preserveScroll: true, onSuccess: close };
+                    if (selected && resource === 'products' && file) {
+                        form.transform((data) => ({ ...data, _method: 'PUT' }));
+                        form.post(`${url}/${selected.id}`, {
+                            ...options,
+                            forceFormData: true,
                         });
+                    } else if (selected) {
+                        form.transform((data) => data);
+                        form.put(`${url}/${selected.id}`, options);
                     } else {
-                        form.post(url, {
-                            preserveScroll: true,
-                            onSuccess: close,
-                        });
+                        form.post(url, options);
                     }
                 }}
             >
@@ -194,7 +219,7 @@ function Editor({
                             {field.label}
                             {field.type === 'select' ? (
                                 <select
-                                    value={String(form.data[field.key])}
+                                    value={fieldValue(field.key)}
                                     required={field.required}
                                     onChange={(event) =>
                                         form.setData(
@@ -221,7 +246,7 @@ function Editor({
                             ) : field.type === 'textarea' ? (
                                 <textarea
                                     maxLength={500}
-                                    value={String(form.data[field.key])}
+                                    value={fieldValue(field.key)}
                                     onChange={(event) =>
                                         form.setData(
                                             field.key,
@@ -232,7 +257,7 @@ function Editor({
                             ) : (
                                 <input
                                     required={field.required}
-                                    value={String(form.data[field.key])}
+                                    value={fieldValue(field.key)}
                                     onChange={(event) =>
                                         form.setData(
                                             field.key,
@@ -260,6 +285,74 @@ function Editor({
                         </label>
                     ))}
                 </div>
+                {resource === 'products' && (
+                    <div className="pos-photo-field">
+                        <ProductImage
+                            image={
+                                form.data.remove_image ? null : existingImage
+                            }
+                            url={
+                                file
+                                    ? previewUrl
+                                    : form.data.remove_image
+                                      ? null
+                                      : existingUrl
+                            }
+                            className="pos-photo-preview"
+                        />
+                        <div className="pos-photo-controls">
+                            <label>
+                                Product picture
+                                <input
+                                    ref={fileInput}
+                                    type="file"
+                                    accept="image/jpeg,image/png,image/webp"
+                                    aria-describedby="product-picture-help"
+                                    onChange={(event) => {
+                                        const image =
+                                            event.target.files?.[0] ?? null;
+                                        setPreviewUrl(
+                                            image
+                                                ? URL.createObjectURL(image)
+                                                : null,
+                                        );
+                                        form.setData({
+                                            ...form.data,
+                                            image,
+                                            remove_image: false,
+                                        });
+                                    }}
+                                />
+                            </label>
+                            <p id="product-picture-help" className="pos-muted">
+                                JPEG, PNG, or WebP, up to 2 MB.
+                            </p>
+                            {(file ||
+                                (!form.data.remove_image &&
+                                    (existingImage || existingUrl))) && (
+                                <button
+                                    type="button"
+                                    className="pos-text-link"
+                                    onClick={() => {
+                                        if (fileInput.current) {
+                                            fileInput.current.value = '';
+                                        }
+                                        setPreviewUrl(null);
+                                        form.setData({
+                                            ...form.data,
+                                            image: null,
+                                            remove_image: Boolean(
+                                                existingImage || existingUrl,
+                                            ),
+                                        });
+                                    }}
+                                >
+                                    Remove picture
+                                </button>
+                            )}
+                        </div>
+                    </div>
+                )}
                 <label className="pos-check-label">
                     <input
                         type="checkbox"
@@ -360,6 +453,12 @@ export default function Catalog(props: Props) {
                                         <span className="pos-table-name">
                                             {isProduct && (
                                                 <ProductImage
+                                                    url={
+                                                        typeof row.image_url ===
+                                                        'string'
+                                                            ? row.image_url
+                                                            : null
+                                                    }
                                                     image={
                                                         typeof row.image_key ===
                                                         'string'

@@ -28,7 +28,7 @@ class CheckoutController extends Controller
             'products' => fn () => Product::query()->where('is_active', true)
                 ->whereHas('category', fn ($query) => $query->where('is_active', true))
                 ->orderBy('id')
-                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key']),
+                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key', 'image_path']),
             'categories' => fn () => Category::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'shift' => fn () => CashierShift::query()->with('register:id,name')->where('user_id', $user->id)
                 ->where('status', 'open')->first(),

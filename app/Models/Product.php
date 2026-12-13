@@ -23,6 +23,18 @@ class Product extends Model
         'is_active',
     ];
 
+    protected $hidden = ['image_path'];
+
+    protected $appends = ['image_url'];
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return $this->image_path ? route('pos.products.image', [
+            'product' => $this->getKey(),
+            'v' => basename($this->image_path),
+        ], absolute: false) : null;
+    }
+
     protected function casts(): array
     {
         return [

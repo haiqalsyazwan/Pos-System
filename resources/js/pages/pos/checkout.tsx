@@ -385,6 +385,7 @@ export default function Checkout({
                                         <div className="pos-card-visual">
                                             <ProductImage
                                                 image={product.image_key}
+                                                url={product.image_url}
                                             />
                                             {!product.stock_quantity && (
                                                 <span className="pos-card-stock">
@@ -490,6 +491,7 @@ export default function Checkout({
                                     <li key={product.id}>
                                         <ProductImage
                                             image={product.image_key}
+                                            url={product.image_url}
                                         />
                                         <div className="pos-order-line-detail">
                                             <strong>{product.name}</strong>

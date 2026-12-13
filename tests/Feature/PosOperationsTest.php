@@ -12,7 +12,10 @@ use App\Models\Sale;
 use App\Models\Supplier;
 use App\Models\User;
 use Database\Seeders\RolePermissionSeeder;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Spatie\Permission\Models\Role;
 
 beforeEach(function () {
@@ -30,6 +33,48 @@ beforeEach(function () {
         'stock_quantity' => 5,
     ]);
     $this->register = Register::query()->create(['code' => 'TILL-01', 'name' => 'Main Counter']);
+});
+
+test('product pictures can be uploaded, displayed in checkout, replaced, and removed', function () {
+    Storage::fake('local');
+    $picture = static fn (string $name) => UploadedFile::fake()->createWithContent($name, base64_decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+pOGQAAAAASUVORK5CYII='
+    ));
+    $data = [
+        'name' => 'Banana Bread', 'sku' => 'FOOD-01', 'category_id' => $this->product->category_id,
+        'is_active' => true, 'cost_price' => '1.00', 'selling_price' => '3.50', 'minimum_stock' => 2,
+    ];
+    $this->actingAs($this->manager)->post('/catalog/products', [...$data, 'image' => $picture('food.png')])
+        ->assertSessionHasNoErrors()->assertRedirect('/catalog/products');
+    $product = Product::query()->where('sku', 'FOOD-01')->sole();
+    $firstPath = $product->image_path;
+    $firstUrl = $product->image_url;
+    Storage::disk('local')->assertExists($firstPath);
+
+    $this->actingAs($this->cashier)->get('/catalog/products')->assertInertia(fn (Assert $page) => $page
+        ->component('pos/catalog')->where('records.data.0.image_url', $firstUrl)->missing('records.data.0.image_path'));
+    $this->get('/checkout')->assertInertia(fn (Assert $page) => $page
+        ->component('pos/checkout')->where('products.1.image_url', $firstUrl));
+    $this->get($firstUrl)->assertOk()->assertHeader('Content-Type', 'image/png');
+    $this->post('/catalog/products', [...$data, 'image' => $picture('unauthorized.png')])->assertForbidden();
+
+    $this->actingAs($this->manager)->post("/catalog/products/{$product->id}", [
+        ...$data, '_method' => 'PUT', 'image' => $picture('replacement.png'),
+    ])->assertSessionHasNoErrors();
+    $product->refresh();
+    expect($product->image_url)->not->toBe($firstUrl);
+    Storage::disk('local')->assertMissing($firstPath)->assertExists($product->image_path);
+
+    $replacementPath = $product->image_path;
+    $this->put("/catalog/products/{$product->id}", [
+        ...$data, 'image' => UploadedFile::fake()->createWithContent('notes.txt', 'not a photo'),
+    ])->assertSessionHasErrors('image');
+    Storage::disk('local')->assertExists($replacementPath);
+
+    $this->put("/catalog/products/{$product->id}", [...$data, 'remove_image' => true])->assertSessionHasNoErrors();
+    Storage::disk('local')->assertMissing($replacementPath);
+    expect($product->fresh()->image_url)->toBeNull();
+    $this->get($firstUrl)->assertNotFound();
 });
 
 test('cash checkout records change, a receipt and stock exactly once even when resubmitted', function () {

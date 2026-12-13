@@ -8,19 +8,25 @@ use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Register;
 use App\Models\Supplier;
+use App\Services\ProductImages;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as HttpResponse;
 
 class CatalogController extends Controller
 {
+    public function __construct(private ProductImages $productImages) {}
+
     private const MODELS = [
         'products' => Product::class,
         'categories' => Category::class,
@@ -43,7 +49,7 @@ class CatalogController extends Controller
             $query->with('category:id,name');
 
             if (Gate::denies('edit products') && Gate::denies('view inventory')) {
-                $query->select(['id', 'category_id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'image_key', 'is_active'])
+                $query->select(['id', 'category_id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'image_key', 'image_path', 'is_active'])
                     ->where('is_active', true);
             }
         }
@@ -69,7 +75,7 @@ class CatalogController extends Controller
             $data['customer_code'] ??= 'C-'.Str::ulid();
         }
 
-        $model->fill($data)->save();
+        $this->save($request, $model, $data);
 
         return to_route('pos.catalog', $resource)->with('notice', 'Record created.');
     }
@@ -84,7 +90,7 @@ class CatalogController extends Controller
             $data['customer_code'] ??= $model->getAttribute('customer_code');
         }
 
-        $model->fill($data)->save();
+        $this->save($request, $model, $data);
 
         return back()->with('notice', 'Changes saved.');
     }
@@ -94,7 +100,13 @@ class CatalogController extends Controller
         Gate::authorize("delete {$resource}");
 
         try {
-            self::MODELS[$resource]::query()->findOrFail($id)->delete();
+            $model = self::MODELS[$resource]::query()->findOrFail($id);
+
+            if ($model instanceof Product) {
+                $this->productImages->deleteProduct($model);
+            } else {
+                $model->delete();
+            }
         } catch (QueryException $exception) {
             if (! str_contains(strtolower($exception->getMessage()), 'foreign key constraint')) {
                 throw $exception;
@@ -104,6 +116,42 @@ class CatalogController extends Controller
         }
 
         return to_route('pos.catalog', $resource)->with('notice', 'Record deleted.');
+    }
+
+    public function image(Product $product): HttpResponse
+    {
+        abort_unless($product->is_active || Gate::any(['edit products', 'view inventory']), 404);
+        $path = $product->image_path;
+        abort_if($path === null, 404);
+
+        $mime = match (pathinfo($path, PATHINFO_EXTENSION)) {
+            'jpeg', 'jpg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+            default => abort(404),
+        };
+        $picture = Storage::disk('local')->get($path);
+        abort_if($picture === null, 404);
+
+        return response($picture, 200, [
+            'Content-Type' => $mime,
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=300',
+        ]);
+    }
+
+    /** @param array<string, mixed> $data */
+    private function save(Request $request, Model $model, array $data): void
+    {
+        if ($model instanceof Product) {
+            unset($data['image'], $data['remove_image']);
+            $image = $request->file('image');
+            $this->productImages->saveProduct($model, $data, $image instanceof UploadedFile ? $image : null, $request->boolean('remove_image'));
+
+            return;
+        }
+
+        $model->fill($data)->save();
     }
 
     /** @return array<string, mixed> */
@@ -126,6 +174,8 @@ class CatalogController extends Controller
                 'selling_price' => $amount,
                 'minimum_stock' => ['required', 'integer', 'between:0,999999'],
                 'description' => ['nullable', 'string', 'max:500'],
+                'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+                'remove_image' => ['sometimes', 'boolean'],
             ],
             'categories' => ['name' => ['required', 'string', 'max:160', $unique('name')], 'description' => ['nullable', 'string', 'max:500']],
             'customers' => [

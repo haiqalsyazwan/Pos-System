@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Pos;
 use App\Http\Controllers\Controller;
 use App\Models\CashierShift;
 use App\Models\Category;
-use App\Models\Customer;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
@@ -31,7 +30,6 @@ class CheckoutController extends Controller
                 ->orderBy('id')
                 ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key']),
             'categories' => fn () => Category::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
-            'customers' => fn () => Customer::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']),
             'shift' => fn () => CashierShift::query()->with('register:id,name')->where('user_id', $user->id)
                 ->where('status', 'open')->first(),
             'taxRate' => Money::taxRate(),
@@ -60,6 +58,10 @@ class CheckoutController extends Controller
             'reference' => ['nullable', 'string', 'max:100'],
         ]);
         $discount = (int) ($data['discount_cents'] ?? 0);
+
+        if (isset($data['customer_id'])) {
+            Gate::authorize('view customers');
+        }
 
         if ($discount > 0) {
             Gate::authorize('manage payments');

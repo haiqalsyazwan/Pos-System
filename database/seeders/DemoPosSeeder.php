@@ -75,8 +75,8 @@ class DemoPosSeeder extends Seeder
                 ]);
             }
 
-            Customer::query()->firstOrCreate(['customer_code' => 'C-0001'], ['name' => 'Sam Rivera']);
-            Customer::query()->firstOrCreate(['customer_code' => 'C-0002'], ['name' => 'Taylor Reed']);
+            Customer::query()->firstOrCreate(['customer_code' => 'C-0001'], ['name' => 'Sam Rivera', 'phone' => '(202) 555-0101']);
+            Customer::query()->firstOrCreate(['customer_code' => 'C-0002'], ['name' => 'Taylor Reed', 'phone' => '+1 (202) 555-0102']);
             Register::query()->firstOrCreate(['code' => 'COUNTER-02'], ['name' => 'Side Counter', 'location' => 'Front of house']);
             $register = Register::query()->firstOrCreate(['code' => 'COUNTER-01'], ['name' => 'Main Counter', 'location' => 'Front of house']);
 

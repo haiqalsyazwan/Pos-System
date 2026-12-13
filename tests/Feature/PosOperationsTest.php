@@ -2,6 +2,7 @@
 
 use App\Models\CashierShift;
 use App\Models\Category;
+use App\Models\Customer;
 use App\Models\InventoryMovement;
 use App\Models\Payment;
 use App\Models\Product;
@@ -36,9 +37,11 @@ test('cash checkout records change, a receipt and stock exactly once even when r
         'register_id' => $this->register->id, 'opening_cash' => '100.00', 'go_to_checkout' => true,
     ])->assertRedirect('/checkout');
     $shift = CashierShift::query()->sole();
+    $customer = Customer::query()->create(['name' => 'Sam', 'customer_code' => 'C-01', 'phone' => '(202) 555-0105']);
     $order = [
         'checkout_key' => (string) Str::uuid(),
         'shift_id' => $shift->id,
+        'customer_id' => $customer->id,
         'items' => [['product_id' => $this->product->id, 'quantity' => 2, 'unit_cents' => 450]],
         'total_cents' => 954,
         'payment_method' => 'cash',
@@ -50,6 +53,7 @@ test('cash checkout records change, a receipt and stock exactly once even when r
     $this->post('/checkout', $order)->assertRedirect("/sales/{$sale->id}");
     $this->post('/checkout', [...$order, 'tendered_cents' => 2000])->assertSessionHasErrors('checkout_key');
     expect($sale->total_amount)->toBe('9.54');
+    expect($sale->customer_id)->toBe($customer->id);
     expect($sale->items()->sole()->product_name)->toBe('Flat White');
     expect(Payment::query()->sole()->change_given)->toBe('0.46');
     expect(InventoryMovement::query()->sole()->quantity)->toBe(-2);
@@ -61,6 +65,32 @@ test('cash checkout records change, a receipt and stock exactly once even when r
     $otherCashier = User::factory()->create()->assignRole('Cashier');
     $this->actingAs($otherCashier)->get("/sales/{$sale->id}")->assertForbidden();
     $this->actingAs($this->manager)->get("/sales/{$sale->id}")->assertOk();
+});
+
+test('checkout searches active customers by phone format, partial digits, or name and enforces access', function () {
+    $customer = Customer::query()->create([
+        'customer_code' => 'CUSTOMER-1', 'name' => 'Taylor Reed', 'phone' => '+1 (202) 555-0102',
+        'email' => 'taylor@example.test', 'address' => 'Private address',
+    ]);
+    Customer::query()->create([
+        'customer_code' => 'CUSTOMER-2', 'name' => 'Inactive customer', 'phone' => '12025550102', 'is_active' => false,
+    ]);
+    $url = '/checkout/customers';
+
+    $this->getJson($url.'?q=0102')->assertUnauthorized();
+    $this->actingAs($this->manager)->getJson($url.'?q=0102')->assertForbidden();
+    $this->actingAs($this->cashier);
+
+    $contact = ['id' => $customer->id, 'name' => 'Taylor Reed', 'phone' => '+1 (202) 555-0102', 'email' => 'taylor@example.test'];
+    $this->getJson($url.'?q='.urlencode('1 202-555.0102'))->assertOk()->assertExactJson([$contact]);
+    $this->getJson($url.'?q=0102')->assertOk()->assertExactJson([$contact]);
+    $this->getJson($url.'?q=taylor')->assertOk()->assertExactJson([$contact]);
+    $this->getJson($url.'?q=01')->assertOk()->assertExactJson([]);
+    $this->getJson($url.'/'.$customer->id)->assertOk()->assertExactJson($contact);
+
+    $customer->update(['phone' => '(202) 555-0179']);
+    $this->getJson($url.'?q=0102')->assertOk()->assertExactJson([]);
+    $this->getJson($url.'?q=0179')->assertOk()->assertJsonPath('0.id', $customer->id);
 });
 
 test('checkout rejects stale prices and quantities without charging or deducting stock', function () {

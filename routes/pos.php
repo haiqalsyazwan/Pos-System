@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Pos\CatalogController;
 use App\Http\Controllers\Pos\CheckoutController;
+use App\Http\Controllers\Pos\CheckoutCustomerController;
 use App\Http\Controllers\Pos\OperationsController;
 use App\Http\Controllers\Pos\PurchaseController;
 use App\Http\Controllers\Pos\ShiftController;
@@ -15,6 +16,11 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::get('checkout', [CheckoutController::class, 'index'])
             ->middleware(['can:create sales', 'can:create payments', 'can:view products'])->name('checkout');
         Route::post('checkout', [CheckoutController::class, 'store'])->name('checkout.store');
+        Route::middleware(['can:create sales', 'can:create payments', 'can:view customers'])->group(function (): void {
+            Route::get('checkout/customers', [CheckoutCustomerController::class, 'index'])->name('checkout.customers');
+            Route::get('checkout/customers/{customer}', [CheckoutCustomerController::class, 'show'])
+                ->whereNumber('customer')->name('checkout.customers.show');
+        });
 
         Route::get('sales', [OperationsController::class, 'sales'])->middleware('can:view sales')->name('sales');
         Route::get('sales/{sale}', [OperationsController::class, 'sale'])->name('sales.show');

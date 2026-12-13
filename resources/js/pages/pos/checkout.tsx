@@ -13,11 +13,11 @@ import {
     ShoppingBag,
     Timer,
     Trash2,
-    UserRound,
     Wallet,
     X,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import CustomerPicker from '@/components/pos/customer-picker';
 import type { Choice, Product, Shift } from '@/components/pos/types';
 import {
     cents,
@@ -32,7 +32,6 @@ import {
 type Props = {
     products: Product[];
     categories: Choice[];
-    customers: Choice[];
     shift: Shift | null;
     taxRate: number;
 };
@@ -83,7 +82,6 @@ function checkoutKey(key: string, signature: string) {
 export default function Checkout({
     products,
     categories,
-    customers,
     shift,
     taxRate,
 }: Props) {
@@ -126,11 +124,7 @@ export default function Checkout({
         requestedDiscount < 0 || requestedDiscount > subtotal;
     const tax = Math.floor(((subtotal - discount) * taxRate + 5000) / 10000);
     const total = subtotal - discount + tax;
-    const customerId = customers.some(
-        (customer) => customer.id === draft.customerId,
-    )
-        ? draft.customerId
-        : null;
+    const customerId = can('view customers') ? draft.customerId : null;
     const hasUnavailable = lines.some(
         ({ product, quantity }) => quantity > product.stock_quantity,
     );
@@ -452,7 +446,7 @@ export default function Checkout({
                         <button
                             type="button"
                             className="pos-icon-button"
-                            disabled={!count}
+                            disabled={!count && !customerId}
                             aria-label="Clear order"
                             onClick={() => {
                                 setDraft(emptyDraft);
@@ -464,31 +458,21 @@ export default function Checkout({
                         </button>
                     </div>
                     <div className="pos-order-customer">
-                        <label>
-                            <UserRound size={17} />
-                            <select
-                                aria-label="Order customer"
-                                value={customerId ?? ''}
-                                onChange={(event) =>
-                                    setDraft({
-                                        ...draft,
-                                        customerId:
-                                            Number(event.target.value) || null,
-                                    })
+                        {can('view customers') ? (
+                            <CustomerPicker
+                                customerId={customerId}
+                                onSelect={(id) =>
+                                    setDraft((current) => ({
+                                        ...current,
+                                        customerId: id,
+                                    }))
                                 }
-                            >
-                                <option value="">Walk-in customer</option>
-                                {customers.map((customer) => (
-                                    <option
-                                        key={customer.id}
-                                        value={customer.id}
-                                    >
-                                        {customer.name}
-                                    </option>
-                                ))}
-                            </select>
-                            <ChevronDown size={15} />
-                        </label>
+                            />
+                        ) : (
+                            <span className="pos-customer-trigger">
+                                Walk-in customer
+                            </span>
+                        )}
                         {can('create customers') && (
                             <Link
                                 href="/catalog/customers?new=1"

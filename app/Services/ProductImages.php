@@ -11,6 +11,20 @@ use Throwable;
 
 class ProductImages
 {
+    public const MAX_UPLOAD_KB = 2048;
+
+    public const MAX_DIMENSION = 4096;
+
+    public function browserUploadLimit(): int
+    {
+        if (! filter_var(ini_get('file_uploads'), FILTER_VALIDATE_BOOLEAN)) {
+            return 0;
+        }
+
+        // Reserve room for the other multipart fields if PHP's request limit is low.
+        return (int) max(0, min(self::MAX_UPLOAD_KB * 1024, UploadedFile::getMaxFilesize() - 16 * 1024));
+    }
+
     /** @param array<string, mixed> $attributes */
     public function saveProduct(Product $product, array $attributes, ?UploadedFile $image, bool $removeImage): void
     {

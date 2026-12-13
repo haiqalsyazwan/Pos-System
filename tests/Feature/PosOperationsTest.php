@@ -71,6 +71,14 @@ test('product pictures can be uploaded, displayed in checkout, replaced, and rem
     ])->assertSessionHasErrors('image');
     Storage::disk('local')->assertExists($replacementPath);
 
+    $rejectedUpload = new UploadedFile(public_path('images/cookie.webp'), 'large.webp', 'image/webp', UPLOAD_ERR_INI_SIZE, true);
+    $this->post("/catalog/products/{$product->id}", [
+        ...$data, '_method' => 'PUT', 'image' => $rejectedUpload,
+    ])->assertSessionHasErrors([
+        'image' => 'The server could not receive the picture. Try uploading a smaller JPEG, PNG, or WebP image.',
+    ]);
+    Storage::disk('local')->assertExists($replacementPath);
+
     $this->put("/catalog/products/{$product->id}", [...$data, 'remove_image' => true])->assertSessionHasNoErrors();
     Storage::disk('local')->assertMissing($replacementPath);
     expect($product->fresh()->image_url)->toBeNull();

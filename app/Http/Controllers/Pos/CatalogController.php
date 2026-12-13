@@ -62,6 +62,10 @@ class CatalogController extends Controller
                 ? Category::query()->orderBy('name')->get(['id', 'name']) : [],
             'suppliers' => Gate::allows('view suppliers') && $resource === 'products'
                 ? Supplier::query()->orderBy('name')->get(['id', 'name']) : [],
+            'pictureUpload' => $resource === 'products' ? [
+                'maxBytes' => $this->productImages->browserUploadLimit(),
+                'maxDimension' => ProductImages::MAX_DIMENSION,
+            ] : null,
         ]);
     }
 
@@ -174,7 +178,8 @@ class CatalogController extends Controller
                 'selling_price' => $amount,
                 'minimum_stock' => ['required', 'integer', 'between:0,999999'],
                 'description' => ['nullable', 'string', 'max:500'],
-                'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048', 'dimensions:max_width=4096,max_height=4096'],
+                'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.ProductImages::MAX_UPLOAD_KB,
+                    'dimensions:max_width='.ProductImages::MAX_DIMENSION.',max_height='.ProductImages::MAX_DIMENSION],
                 'remove_image' => ['sometimes', 'boolean'],
             ],
             'categories' => ['name' => ['required', 'string', 'max:160', $unique('name')], 'description' => ['nullable', 'string', 'max:500']],
@@ -196,6 +201,8 @@ class CatalogController extends Controller
             'name' => ['required', 'string', 'max:160'],
             'is_active' => ['required', 'boolean'],
             ...$rules,
+        ], [
+            'image.uploaded' => 'The server could not receive the picture. Try uploading a smaller JPEG, PNG, or WebP image.',
         ]);
     }
 }

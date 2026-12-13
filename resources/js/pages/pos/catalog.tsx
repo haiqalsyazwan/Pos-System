@@ -2,6 +2,8 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import ActionDialog from '@/components/pos/action-dialog';
+import { prepareProductPicture } from '@/components/pos/prepare-product-picture';
+import type { PictureUpload } from '@/components/pos/prepare-product-picture';
 import type { Choice, PageData } from '@/components/pos/types';
 import {
     Empty,
@@ -41,6 +43,7 @@ type Props = {
     filters: { q: string };
     categories: Choice[];
     suppliers: Choice[];
+    pictureUpload: PictureUpload | null;
 };
 const descriptions: Record<
     Resource,
@@ -128,8 +131,9 @@ function Editor({
     selected,
     categories,
     suppliers,
+    pictureUpload,
     close,
-}: Pick<Props, 'resource' | 'categories' | 'suppliers'> & {
+}: Pick<Props, 'resource' | 'categories' | 'suppliers' | 'pictureUpload'> & {
     selected: RecordData | null;
     close: () => void;
 }) {
@@ -160,12 +164,63 @@ function Editor({
     });
     const url = `/catalog/${resource}`;
     const fileInput = useRef<HTMLInputElement>(null);
+    const pictureRequest = useRef(0);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+    const [preparingPicture, setPreparingPicture] = useState(false);
+    const [pictureError, setPictureError] = useState<string | null>(null);
+    const [pictureResized, setPictureResized] = useState(false);
     const file = form.data.image;
     const existingImage =
         typeof selected?.image_key === 'string' ? selected.image_key : null;
     const existingUrl =
         typeof selected?.image_url === 'string' ? selected.image_url : null;
+
+    async function selectPicture(image: File) {
+        if (!pictureUpload) {
+            return;
+        }
+
+        const request = ++pictureRequest.current;
+        setPreparingPicture(true);
+        setPictureError(null);
+        setPictureResized(false);
+        form.clearErrors('image');
+
+        try {
+            const prepared = await prepareProductPicture(image, pictureUpload);
+            if (request === pictureRequest.current) {
+                setPreviewUrl(URL.createObjectURL(prepared));
+                setPictureResized(prepared !== image);
+                form.setData((current) => ({
+                    ...current,
+                    image: prepared,
+                    remove_image: false,
+                }));
+            }
+        } catch (error) {
+            if (request === pictureRequest.current) {
+                if (fileInput.current) {
+                    fileInput.current.value = '';
+                }
+                setPictureError(
+                    error instanceof Error
+                        ? error.message
+                        : 'Could not prepare the picture. Try another file.',
+                );
+            }
+        } finally {
+            if (request === pictureRequest.current) {
+                setPreparingPicture(false);
+            }
+        }
+    }
+
+    useEffect(
+        () => () => {
+            pictureRequest.current++;
+        },
+        [],
+    );
 
     function fieldValue(key: string) {
         const value = form.data[key];
@@ -190,6 +245,10 @@ function Editor({
                 className="pos-form"
                 onSubmit={(event) => {
                     event.preventDefault();
+                    if (preparingPicture || pictureError) {
+                        return;
+                    }
+
                     const options = { preserveScroll: true, onSuccess: close };
                     if (selected && resource === 'products' && file) {
                         form.transform((data) => ({ ...data, _method: 'PUT' }));
@@ -308,25 +367,40 @@ function Editor({
                                     type="file"
                                     accept="image/jpeg,image/png,image/webp"
                                     aria-describedby="product-picture-help"
+                                    disabled={
+                                        preparingPicture || form.processing
+                                    }
                                     onChange={(event) => {
-                                        const image =
-                                            event.target.files?.[0] ?? null;
-                                        setPreviewUrl(
-                                            image
-                                                ? URL.createObjectURL(image)
-                                                : null,
-                                        );
-                                        form.setData({
-                                            ...form.data,
-                                            image,
-                                            remove_image: false,
-                                        });
+                                        const image = event.target.files?.[0];
+                                        if (image) {
+                                            void selectPicture(image);
+                                        }
                                     }}
                                 />
                             </label>
                             <p id="product-picture-help" className="pos-muted">
-                                JPEG, PNG, or WebP, up to 2 MB.
+                                JPEG, PNG, or WebP. Large photos are resized
+                                automatically.
                             </p>
+                            {preparingPicture && (
+                                <p className="pos-muted" role="status">
+                                    Preparing picture…
+                                </p>
+                            )}
+                            {pictureResized && (
+                                <p className="pos-muted" role="status">
+                                    Picture resized for upload.
+                                </p>
+                            )}
+                            {pictureError && (
+                                <button
+                                    type="button"
+                                    className="pos-text-link"
+                                    onClick={() => setPictureError(null)}
+                                >
+                                    Dismiss upload error
+                                </button>
+                            )}
                             {(file ||
                                 (!form.data.remove_image &&
                                     (existingImage || existingUrl))) && (
@@ -334,6 +408,11 @@ function Editor({
                                     type="button"
                                     className="pos-text-link"
                                     onClick={() => {
+                                        pictureRequest.current++;
+                                        setPreparingPicture(false);
+                                        setPictureError(null);
+                                        setPictureResized(false);
+                                        form.clearErrors('image');
                                         if (fileInput.current) {
                                             fileInput.current.value = '';
                                         }
@@ -363,7 +442,12 @@ function Editor({
                     />{' '}
                     Active
                 </label>
-                <FormErrors errors={form.errors} />
+                <FormErrors
+                    errors={{
+                        ...form.errors,
+                        ...(pictureError ? { image: pictureError } : {}),
+                    }}
+                />
                 <div className="pos-form-footer">
                     <button
                         type="button"
@@ -374,7 +458,11 @@ function Editor({
                     </button>
                     <button
                         className="pos-button pos-primary"
-                        disabled={form.processing}
+                        disabled={
+                            form.processing ||
+                            preparingPicture ||
+                            Boolean(pictureError)
+                        }
                     >
                         Save {definition.single}
                     </button>

@@ -44,12 +44,14 @@ export function dateTime(value: string | null) {
 }
 
 export function usePos() {
-    const { auth, pos, notice, errors } = usePage<PosPage>().props;
+    const { auth, pos, notice, errors, registrationUrl } =
+        usePage<PosPage>().props;
     return {
         auth,
         pos,
         notice,
         errors,
+        registrationUrl,
         can: (permission: string) => auth.permissions.includes(permission),
         format: (amount: Amount, currency = pos.currency) =>
             money(cents(amount), currency),

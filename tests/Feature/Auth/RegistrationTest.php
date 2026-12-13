@@ -1,5 +1,6 @@
 <?php
 
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
@@ -7,6 +8,16 @@ beforeEach(function () {
 });
 
 test('registration screen can be rendered', function () {
+    $registrationUrl = route('register', absolute: false);
+
+    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
+        ->component('welcome')
+        ->where('registrationUrl', $registrationUrl));
+
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
+        ->component('auth/login')
+        ->where('registrationUrl', $registrationUrl));
+
     $response = $this->get(route('register'));
 
     $response->assertOk();

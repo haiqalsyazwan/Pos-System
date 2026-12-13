@@ -3,7 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Brand, ProductImage, usePos } from '@/components/pos/ui';
 
 export default function Welcome() {
-    const { auth, can } = usePos();
+    const { auth, can, registrationUrl } = usePos();
     const destination = auth.user
         ? can('create sales') && can('create payments') && can('view products')
             ? '/checkout'
@@ -22,9 +22,19 @@ export default function Welcome() {
                         <Link href="/" aria-label="Counterline home">
                             <Brand />
                         </Link>
-                        <Link className="pos-button" href={destination}>
-                            {action}
-                        </Link>
+                        <div className="pos-actions justify-end">
+                            <Link className="pos-button" href={destination}>
+                                {action}
+                            </Link>
+                            {registrationUrl && (
+                                <Link
+                                    className="pos-button"
+                                    href={registrationUrl}
+                                >
+                                    Register
+                                </Link>
+                            )}
+                        </div>
                     </nav>
                     <main className="pos-landing-hero">
                         <div>

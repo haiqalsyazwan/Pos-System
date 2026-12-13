@@ -112,6 +112,31 @@ test('product pictures submitted as JSON are validated and stored without PHP fi
     Storage::disk('local')->assertMissing($product->image_path)->assertExists($product->fresh()->image_path);
 });
 
+test('product form saves fields and pictures on create and method-spoofed update', function () {
+    Storage::fake('local');
+    $data = [
+        'name' => 'Nasi Lemak', 'sku' => 'NASI-001', 'category_id' => (string) $this->product->category_id,
+        'is_active' => '1', 'cost_price' => '3.00', 'selling_price' => '5.00', 'minimum_stock' => '10',
+        'image_data' => base64_encode(file_get_contents(public_path('images/cookie.webp'))),
+    ];
+
+    $this->actingAs($this->manager)->post('/catalog/products', $data)
+        ->assertSessionHasNoErrors()->assertRedirect('/catalog/products');
+    $product = Product::query()->where('sku', 'NASI-001')->sole();
+    Storage::disk('local')->assertExists($product->image_path);
+
+    $this->from('/catalog/products')->post("/catalog/products/{$product->id}", [
+        ...$data, '_method' => 'PUT', 'selling_price' => '6.00',
+        'image_data' => base64_encode(file_get_contents(public_path('images/croissant.webp'))),
+    ])->assertSessionHasNoErrors()->assertRedirect('/catalog/products');
+
+    $updated = $product->fresh();
+    expect($updated->selling_price)->toBe('6.00');
+    Storage::disk('local')->assertMissing($product->image_path)->assertExists($updated->image_path);
+
+    $this->post('/catalog/products')->assertSessionHasErrors('product')->assertSessionDoesntHaveErrors(['name', 'sku']);
+});
+
 test('cash checkout records change, a receipt and stock exactly once even when resubmitted', function () {
     $this->actingAs($this->cashier)->post('/shifts', [
         'register_id' => $this->register->id, 'opening_cash' => '100.00', 'go_to_checkout' => true,

@@ -254,7 +254,15 @@ function Editor({
                     }
 
                     const options = { preserveScroll: true, onSuccess: close };
-                    if (selected) {
+                    if (resource === 'products') {
+                        form.transform((data) =>
+                            selected ? { ...data, _method: 'PUT' } : data,
+                        );
+                        form.post(selected ? `${url}/${selected.id}` : url, {
+                            ...options,
+                            forceFormData: true,
+                        });
+                    } else if (selected) {
                         form.put(`${url}/${selected.id}`, options);
                     } else {
                         form.post(url, options);

@@ -163,6 +163,12 @@ class CatalogController extends Controller
     /** @return array<string, mixed> */
     private function validated(Request $request, string $resource, Model $model): array
     {
+        if ($resource === 'products' && $request->except(['_method', '_token']) === []) {
+            throw ValidationException::withMessages([
+                'product' => 'The server received an empty product form. Try saving again. If it only happens with a picture, try a smaller one.',
+            ]);
+        }
+
         $unique = fn (string $column) => Rule::unique($resource, $column)->ignore($model->getKey());
         $amount = ['required', 'numeric', 'decimal:0,2', 'between:0,999999.99'];
         $contact = [

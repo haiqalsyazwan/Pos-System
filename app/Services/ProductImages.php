@@ -29,7 +29,7 @@ class ProductImages
             return self::MAX_UPLOAD_KB * 1024;
         }
 
-        // The JSON request needs room for base64 expansion and the other product fields.
+        // Reserve room in the request for base64 expansion and the other product fields.
         $remaining = max(0, min($postLimit, self::maxEncodedLength() + 16384) - 16384);
 
         return min(self::MAX_UPLOAD_KB * 1024, intdiv($remaining * 3, 4));

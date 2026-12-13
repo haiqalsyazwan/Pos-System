@@ -182,7 +182,7 @@ class CatalogController extends Controller
                 'description' => ['nullable', 'string', 'max:500'],
                 'image' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:'.ProductImages::MAX_UPLOAD_KB,
                     'dimensions:max_width='.ProductImages::MAX_DIMENSION.',max_height='.ProductImages::MAX_DIMENSION],
-                'image_data' => ['nullable', 'string', 'max:'.ProductImages::MAX_ENCODED_LENGTH, 'prohibits:image'],
+                'image_data' => ['nullable', 'string', 'max:'.ProductImages::maxEncodedLength(), 'prohibits:image'],
                 'remove_image' => ['sometimes', 'boolean'],
             ],
             'categories' => ['name' => ['required', 'string', 'max:160', $unique('name')], 'description' => ['nullable', 'string', 'max:500']],

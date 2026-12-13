@@ -16,7 +16,10 @@ class ProductImages
 
     public const MAX_DIMENSION = 4096;
 
-    public const MAX_ENCODED_LENGTH = (int) ((self::MAX_UPLOAD_KB * 1024 + 2) / 3) * 4;
+    public static function maxEncodedLength(): int
+    {
+        return intdiv(self::MAX_UPLOAD_KB * 1024 + 2, 3) * 4;
+    }
 
     public function browserUploadLimit(): int
     {
@@ -27,7 +30,7 @@ class ProductImages
         }
 
         // The JSON request needs room for base64 expansion and the other product fields.
-        $remaining = max(0, min($postLimit, self::MAX_ENCODED_LENGTH + 16384) - 16384);
+        $remaining = max(0, min($postLimit, self::maxEncodedLength() + 16384) - 16384);
 
         return min(self::MAX_UPLOAD_KB * 1024, intdiv($remaining * 3, 4));
     }

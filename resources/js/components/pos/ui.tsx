@@ -5,7 +5,6 @@ import {
     CircleAlert,
     Package,
     Search,
-    Store,
 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -58,13 +57,15 @@ export function usePos() {
     };
 }
 
-export function Brand({ compact = false }: { compact?: boolean }) {
+export function Brand() {
     return (
         <span className="pos-brand">
-            <span className="pos-mark">
-                <Store size={21} strokeWidth={1.8} />
-            </span>
-            {!compact && <span>Counterline</span>}
+            <img
+                src="/images/counterline-logo.webp"
+                alt="Counterline"
+                width={640}
+                height={120}
+            />
         </span>
     );
 }

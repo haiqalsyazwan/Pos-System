@@ -60,20 +60,17 @@
 .pos-brand {
     display: inline-flex;
     align-items: center;
-    gap: 10px;
-    font-size: 20px;
-    font-weight: 740;
-    letter-spacing: -0.055em;
-    white-space: nowrap;
+    padding: 4px 6px;
+    border-radius: 8px;
 }
-.pos-mark {
-    width: 36px;
-    height: 36px;
-    display: inline-grid;
-    place-items: center;
-    border-radius: 10px;
-    background: var(--pos-forest);
-    color: #fff;
+.pos-brand img {
+    display: block;
+    width: 144px;
+    max-width: 37vw;
+    height: auto;
+}
+.dark .pos-brand {
+    background: #f4f7f5;
 }
 .pos-location {
     margin: 0 13px 12px;

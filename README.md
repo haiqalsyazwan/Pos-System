@@ -56,6 +56,8 @@ php artisan db:seed --class=DemoPosSeeder
 
 The demo also includes an eight-item café catalog and an open register shift under `demo@counterline.test`. Its default password is `CounterlineDemo2026!`. Set `POS_DEMO_PASSWORD` to a value of at least 12 characters before seeding to override that account’s default. Reseeding preserves existing accounts’ passwords and roles.
 
+The sample history includes six customers, 21 sales over the last seven days with cash, card, and transfer payments, seven reconciled shifts, and two purchase orders (one received and one pending). Sales and received purchases also populate the stock movement ledger. Rerunning the seeder preserves the existing sample history.
+
 ### Verification
 
 ```bash

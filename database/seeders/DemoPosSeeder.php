@@ -92,6 +92,8 @@ class DemoPosSeeder extends Seeder
                 ]);
             }
         }, 3);
+
+        $this->call(DemoTransactionsSeeder::class);
     }
 
     private function seedAccount(string $name, string $email, string $password, string $role): User

@@ -32,16 +32,19 @@ class Purchase extends Model
         ];
     }
 
+    /** @return BelongsTo<Supplier, $this> */
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<PurchaseItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseItem::class);

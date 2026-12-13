@@ -55,21 +55,25 @@ class User extends Authenticatable implements MustVerifyEmail, PasskeyUser
         return $this->hasRole(['Admin', 'Manager'], 'web');
     }
 
+    /** @return HasMany<Sale, $this> */
     public function sales(): HasMany
     {
         return $this->hasMany(Sale::class);
     }
 
+    /** @return HasMany<Purchase, $this> */
     public function purchases(): HasMany
     {
         return $this->hasMany(Purchase::class);
     }
 
+    /** @return HasMany<InventoryMovement, $this> */
     public function inventoryMovements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);
     }
 
+    /** @return HasMany<CashierShift, $this> */
     public function cashierShifts(): HasMany
     {
         return $this->hasMany(CashierShift::class);

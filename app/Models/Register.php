@@ -22,6 +22,7 @@ class Register extends Model
         ];
     }
 
+    /** @return HasMany<CashierShift, $this> */
     public function cashierShifts(): HasMany
     {
         return $this->hasMany(CashierShift::class);

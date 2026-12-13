@@ -15,6 +15,7 @@ class Product extends Model
         'barcode',
         'name',
         'description',
+        'image_key',
         'cost_price',
         'selling_price',
         'stock_quantity',
@@ -33,26 +34,31 @@ class Product extends Model
         ];
     }
 
+    /** @return BelongsTo<Category, $this> */
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
     }
 
+    /** @return BelongsTo<Supplier, $this> */
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
     }
 
+    /** @return HasMany<SaleItem, $this> */
     public function saleItems(): HasMany
     {
         return $this->hasMany(SaleItem::class);
     }
 
+    /** @return HasMany<PurchaseItem, $this> */
     public function purchaseItems(): HasMany
     {
         return $this->hasMany(PurchaseItem::class);
     }
 
+    /** @return HasMany<InventoryMovement, $this> */
     public function inventoryMovements(): HasMany
     {
         return $this->hasMany(InventoryMovement::class);

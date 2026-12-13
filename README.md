@@ -1,0 +1,58 @@
+# Counterline POS
+
+Counterline is a single-store POS built with Laravel 13, Inertia, React, and SQLite. It includes a searchable register, printable receipts, sales and payment history, inventory movements, purchase receiving, shift reconciliation, CSV reports, and staff access control.
+
+## Local setup
+
+Use PHP 8.4 or newer, Composer, Node 22.21 or newer, and the PHP SQLite extensions.
+
+```bash
+composer install
+cp .env.example .env
+php artisan key:generate
+touch database/database.sqlite
+php artisan migrate
+php artisan db:seed --class=RolePermissionSeeder
+npm ci
+npm run build
+php artisan serve
+```
+
+For frontend development, run `npm run dev` in another terminal. Set the store name, ISO currency code, and tax rate in `.env` before taking sales. `POS_TAX_BASIS_POINTS=600` applies 6% tax to the order after any discount. The database is intended to track one currency.
+
+Create a verified Admin account with Tinker on a new installation. Use a unique password and replace the example email.
+
+```bash
+php artisan tinker
+```
+
+```php
+$admin = App\Models\User::create([
+    'name' => 'Store Administrator',
+    'email' => 'admin@example.com',
+    'password' => 'replace-with-a-unique-password',
+]);
+$admin->forceFill(['email_verified_at' => now()])->save();
+$admin->assignRole('Admin');
+```
+
+Sign in and use **Staff** to create employee accounts. Create categories, products, suppliers, and a register, then add stock through **Inventory → Adjust** or receive a purchase order. Open a shift before taking a sale. Closing a shift compares counted cash with the opening float and recorded cash transactions.
+
+Cash checkout calculates change. A card or transfer entry records a payment already completed on an external terminal or banking app. A refund or cancellation records a full reversal and returns the items to inventory. Complete any external refund through the original payment provider.
+
+### Demo data
+
+For a disposable local database, set `POS_DEMO=true` and a unique `POS_DEMO_PASSWORD` of at least 12 characters, then run:
+
+```bash
+php artisan db:seed --class=DemoPosSeeder
+```
+
+Sign in as `demo@counterline.test` with the password you set. The demo includes an eight-item café catalog and an open register shift.
+
+### Verification
+
+```bash
+npm run types:check
+php artisan test
+```

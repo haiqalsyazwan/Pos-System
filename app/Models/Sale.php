@@ -8,12 +8,24 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Gate;
 
-/** @property int $user_id */
+/**
+ * @property int $user_id
+ * @property int|null $cashier_shift_id
+ * @property string|null $checkout_fingerprint
+ * @property string $status
+ */
 class Sale extends Model
 {
     protected $fillable = [
         'user_id',
         'customer_id',
+        'cashier_shift_id',
+        'checkout_key',
+        'checkout_fingerprint',
+        'currency',
+        'reversed_at',
+        'reversed_by',
+        'reversal_reason',
         'invoice_number',
         'subtotal',
         'discount_amount',
@@ -26,6 +38,7 @@ class Sale extends Model
     protected function casts(): array
     {
         return [
+            'reversed_at' => 'datetime',
             'subtotal' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'tax_amount' => 'decimal:2',
@@ -43,21 +56,31 @@ class Sale extends Model
         }
     }
 
+    /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
     }
 
+    /** @return BelongsTo<CashierShift, $this> */
+    public function shift(): BelongsTo
+    {
+        return $this->belongsTo(CashierShift::class, 'cashier_shift_id');
+    }
+
+    /** @return BelongsTo<Customer, $this> */
     public function customer(): BelongsTo
     {
         return $this->belongsTo(Customer::class);
     }
 
+    /** @return HasMany<SaleItem, $this> */
     public function items(): HasMany
     {
         return $this->hasMany(SaleItem::class);
     }
 
+    /** @return HasMany<Payment, $this> */
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);

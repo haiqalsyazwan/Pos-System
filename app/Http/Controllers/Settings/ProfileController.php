@@ -50,6 +50,10 @@ class ProfileController extends Controller
     {
         $user = $request->user();
 
+        if ($user->roles()->exists()) {
+            return back()->withErrors(['password' => 'Staff accounts are managed in the POS back office.']);
+        }
+
         Auth::logout();
 
         $user->delete();

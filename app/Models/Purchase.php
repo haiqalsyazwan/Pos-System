@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 
 class Purchase extends Model
 {
@@ -48,5 +49,11 @@ class Purchase extends Model
     public function items(): HasMany
     {
         return $this->hasMany(PurchaseItem::class);
+    }
+
+    /** @return MorphMany<InventoryMovement, $this> */
+    public function receipts(): MorphMany
+    {
+        return $this->morphMany(InventoryMovement::class, 'reference')->where('type', 'purchase');
     }
 }

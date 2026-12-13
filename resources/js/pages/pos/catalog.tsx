@@ -1,4 +1,4 @@
-import { Head, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import ActionDialog from '@/components/pos/action-dialog';
@@ -622,6 +622,16 @@ export default function Catalog(props: Props) {
                                     </td>
                                     <td>
                                         <div className="pos-table-actions">
+                                            {resource === 'suppliers' &&
+                                                can('view purchases') && (
+                                                    <Link
+                                                        href={`/catalog/suppliers/${row.id}/purchases`}
+                                                        className="pos-text-link"
+                                                        aria-label={`Purchase history for ${row.name}`}
+                                                    >
+                                                        Order history
+                                                    </Link>
+                                                )}
                                             {can(`edit ${resource}`) && (
                                                 <button
                                                     type="button"

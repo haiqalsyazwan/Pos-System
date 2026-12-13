@@ -22,8 +22,24 @@ class PurchaseController extends Controller
 {
     public function index(): Response
     {
+        return $this->orders();
+    }
+
+    public function supplierHistory(Supplier $supplier): Response
+    {
+        return $this->orders($supplier);
+    }
+
+    private function orders(?Supplier $supplier = null): Response
+    {
+        $query = $supplier ? $supplier->purchases()->getQuery() : Purchase::query();
+
         return Inertia::render('pos/purchases', [
-            'purchases' => Purchase::query()->with('supplier:id,name')->latest('id')->paginate(20),
+            'supplier' => $supplier?->only(['id', 'name', 'company_name']),
+            'purchases' => $query->with('supplier:id,name')
+                ->withSum('items as ordered_units', 'quantity')
+                ->withSum('items as received_units', 'quantity_received')
+                ->orderByDesc('purchase_date')->latest('id')->paginate(20),
         ]);
     }
 
@@ -64,20 +80,64 @@ class PurchaseController extends Controller
 
     public function receive(Request $request, Purchase $purchase, StockLedger $stock): RedirectResponse
     {
+        /** @var array{items?: list<array{id: int|string, quantity: int|string, expected_received: int|string}>} $data */
+        $data = $request->validate([
+            'items' => ['sometimes', 'required', 'array', 'list', 'max:100'],
+            'items.*' => ['required', 'array:id,quantity,expected_received'],
+            'items.*.id' => ['required', 'integer', 'distinct'],
+            'items.*.quantity' => ['required', 'integer', 'between:1,99999'],
+            'items.*.expected_received' => ['required', 'integer', 'between:0,99999'],
+        ]);
+        $delivery = isset($data['items']) ? collect($data['items'])->keyBy('id') : null;
+
         /** @var User $user */
         $user = $request->user();
-        DB::transaction(function () use ($purchase, $user, $stock): void {
-            $purchase = $this->pending($purchase);
+        $complete = DB::transaction(function () use ($purchase, $delivery, $user, $stock): bool {
+            // The original receive action completed an untouched order in one request.
+            $purchase = $delivery === null ? $this->pending($purchase) : $this->locked($purchase);
 
-            foreach ($purchase->items()->orderBy('product_id')->get() as $item) {
-                $product = Product::query()->lockForUpdate()->whereKey($item->product_id)->firstOrFail();
-                $stock->move($product, $item->quantity, $user->id, 'purchase', $purchase);
+            if (! in_array($purchase->status, ['pending', 'partially received'], true)) {
+                throw ValidationException::withMessages(['purchase' => 'This purchase order has already been received.']);
             }
 
-            $purchase->update(['status' => 'received']);
+            $items = $purchase->items()->orderBy('product_id')->get()->keyBy('id');
+
+            if ($items->isEmpty() || ($delivery !== null && $delivery->keys()->diff($items->keys())->isNotEmpty())) {
+                throw ValidationException::withMessages(['items' => 'Choose items from this purchase order.']);
+            }
+
+            foreach ($items as $item) {
+                $line = $delivery?->get($item->id);
+
+                if ($delivery !== null && $line === null) {
+                    continue;
+                }
+
+                if ($line !== null && (int) $line['expected_received'] !== $item->quantity_received) {
+                    throw ValidationException::withMessages(['items' => 'The received quantities changed. Close and reopen this form to check the latest totals.']);
+                }
+
+                $remaining = $item->quantity - $item->quantity_received;
+                $quantity = $line === null ? $remaining : (int) $line['quantity'];
+                $product = Product::query()->lockForUpdate()->whereKey($item->product_id)->firstOrFail();
+
+                if ($quantity > $remaining) {
+                    throw ValidationException::withMessages(['items' => "Only {$remaining} units of {$product->name} are outstanding."]);
+                }
+
+                $stock->move($product, $quantity, $user->id, 'purchase', $purchase);
+                $item->increment('quantity_received', $quantity);
+            }
+
+            $complete = $items->every(fn ($item) => $item->quantity_received === $item->quantity);
+            $purchase->update(['status' => $complete ? 'received' : 'partially received']);
+
+            return $complete;
         }, 3);
 
-        return back()->with('notice', 'Purchase received. Inventory updated.');
+        return back()->with('notice', $complete
+            ? 'Purchase fully received. Inventory updated.'
+            : 'Delivery recorded. Outstanding quantities are still open.');
     }
 
     private function form(?Purchase $purchase = null): Response
@@ -86,6 +146,7 @@ class PurchaseController extends Controller
 
         return Inertia::render('pos/purchase', [
             'purchase' => $purchase?->load(['supplier:id,name', 'items.product:id,name,sku']),
+            'receipts' => $purchase?->receipts()->with(['product:id,name,sku', 'user:id,name'])->latest('id')->paginate(20),
             'products' => $editing ? Product::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku', 'cost_price']) : [],
             'suppliers' => $editing ? Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'today' => today()->toDateString(),
@@ -140,12 +201,17 @@ class PurchaseController extends Controller
 
     private function pending(Purchase $purchase): Purchase
     {
-        $locked = Purchase::query()->lockForUpdate()->whereKey($purchase->getKey())->firstOrFail();
+        $locked = $this->locked($purchase);
 
         if ($locked->status !== 'pending') {
-            throw ValidationException::withMessages(['purchase' => 'Only pending purchase orders can be changed.']);
+            throw ValidationException::withMessages(['purchase' => 'Only purchase orders with no deliveries can be changed.']);
         }
 
         return $locked;
+    }
+
+    private function locked(Purchase $purchase): Purchase
+    {
+        return Purchase::query()->lockForUpdate()->whereKey($purchase->getKey())->firstOrFail();
     }
 }

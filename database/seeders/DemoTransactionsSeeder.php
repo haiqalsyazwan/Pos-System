@@ -166,6 +166,7 @@ class DemoTransactionsSeeder extends Seeder
             $purchase->items()->create([
                 'product_id' => $product->getKey(),
                 'quantity' => $quantity,
+                'quantity_received' => $received ? $quantity : 0,
                 'unit_cost' => Money::decimal($cost),
                 'subtotal' => Money::decimal($lineTotal),
             ]);

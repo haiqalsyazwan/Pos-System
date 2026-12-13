@@ -45,6 +45,8 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::put('purchases/{purchase}', [PurchaseController::class, 'update'])->middleware('can:edit purchases')->name('purchases.update');
         Route::delete('purchases/{purchase}', [PurchaseController::class, 'destroy'])->middleware('can:delete purchases')->name('purchases.destroy');
         Route::post('purchases/{purchase}/receive', [PurchaseController::class, 'receive'])->middleware('can:receive purchases')->name('purchases.receive');
+        Route::get('catalog/suppliers/{supplier}/purchases', [PurchaseController::class, 'supplierHistory'])
+            ->whereNumber('supplier')->middleware(['can:view suppliers', 'can:view purchases'])->name('suppliers.purchases');
 
         Route::get('reports', [OperationsController::class, 'reports'])->middleware('can:view reports')->name('reports');
         Route::get('reports/export', [OperationsController::class, 'export'])->middleware('can:export reports')->name('reports.export');

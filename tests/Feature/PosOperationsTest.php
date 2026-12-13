@@ -254,6 +254,78 @@ test('a manager receives a purchase once and cashiers cannot change stock or pri
     $this->get('/reports/export')->assertForbidden();
 });
 
+test('partial deliveries track outstanding quantities and are recorded once in supplier order history', function () {
+    $supplier = Supplier::query()->create(['name' => 'Daily Goods']);
+    $other = Supplier::query()->create(['name' => 'Another Supplier']);
+    $secondProduct = Product::query()->create([
+        'category_id' => $this->product->category_id,
+        'sku' => 'FOOD-02',
+        'name' => 'Banana Bread',
+        'selling_price' => '4.00',
+    ]);
+    $data = [
+        'supplier_id' => $supplier->id,
+        'purchase_date' => today()->toDateString(),
+        'items' => [
+            ['product_id' => $this->product->id, 'quantity' => 8, 'unit_cost' => '1.10'],
+            ['product_id' => $secondProduct->id, 'quantity' => 4, 'unit_cost' => '2.00'],
+        ],
+    ];
+    $this->actingAs($this->manager)->post('/purchases', $data)->assertSessionHasNoErrors();
+    $purchase = Purchase::query()->sole();
+    $this->post('/purchases', [...$data, 'supplier_id' => $other->id])->assertSessionHasNoErrors();
+    [$first, $second] = $purchase->items()->orderBy('product_id')->pluck('id')->all();
+    $foreign = Purchase::query()->where('supplier_id', $other->id)->sole()->items()->firstOrFail()->id;
+    $show = "/purchases/{$purchase->id}";
+    $receive = "{$show}/receive";
+    $history = "/catalog/suppliers/{$supplier->id}/purchases";
+    $delivery = ['id' => $first, 'quantity' => 3, 'expected_received' => 0];
+
+    $this->post($receive, ['items' => []])->assertSessionHasErrors('items');
+    $this->post($receive, ['items' => [['id' => $foreign, 'quantity' => 1, 'expected_received' => 0]]])->assertSessionHasErrors('items');
+    $this->post($receive, ['items' => [
+        $delivery,
+        ['id' => $second, 'quantity' => 5, 'expected_received' => 0],
+    ]])->assertSessionHasErrors('items');
+    expect($this->product->fresh()->stock_quantity)->toBe(5)
+        ->and($purchase->fresh()->status)->toBe('pending')
+        ->and($purchase->receipts()->count())->toBe(0);
+
+    $this->post($receive, ['items' => [$delivery]])->assertSessionHasNoErrors();
+    $this->post($receive, ['items' => [$delivery]])->assertSessionHasErrors('items');
+    $this->post($receive)->assertSessionHasErrors('purchase');
+    $this->put($show, $data)->assertSessionHasErrors('purchase');
+    $this->actingAs($this->admin)->delete($show)->assertSessionHasErrors('purchase');
+
+    expect($this->product->fresh()->stock_quantity)->toBe(8)
+        ->and($secondProduct->fresh()->stock_quantity)->toBe(0)
+        ->and($purchase->receipts()->count())->toBe(1);
+    $this->get($history)->assertInertia(fn (Assert $page) => $page
+        ->component('pos/purchases')
+        ->where('supplier.id', $supplier->id)
+        ->has('purchases.data', 1)
+        ->where('purchases.data.0.status', 'partially received')
+        ->where('purchases.data.0.ordered_units', 12)
+        ->where('purchases.data.0.received_units', 3));
+    $this->get($show)->assertInertia(fn (Assert $page) => $page
+        ->component('pos/purchase')
+        ->where('purchase.items.0.quantity_received', 3)
+        ->where('receipts.data.0.quantity', 3)
+        ->where('receipts.data.0.user.id', $this->manager->id));
+
+    $this->actingAs($this->cashier)->get($history)->assertForbidden();
+    $this->post($receive, ['items' => [$delivery]])->assertForbidden();
+    $this->actingAs($this->manager)->post($receive, ['items' => [
+        ['id' => $first, 'quantity' => 5, 'expected_received' => 3],
+        ['id' => $second, 'quantity' => 4, 'expected_received' => 0],
+    ]])->assertSessionHasNoErrors();
+
+    expect($purchase->fresh()->status)->toBe('received')
+        ->and($this->product->fresh()->stock_quantity)->toBe(13)
+        ->and($secondProduct->fresh()->stock_quantity)->toBe(4)
+        ->and($purchase->receipts()->count())->toBe(3);
+});
+
 test('staff administration cannot assign a custom role with privileges the operator does not have', function () {
     $custom = Role::create(['name' => 'Onboarding', 'guard_name' => 'web']);
     $custom->givePermissionTo(['view users', 'create users', 'edit users']);

@@ -2,12 +2,15 @@ import { Head, Link, useForm } from '@inertiajs/react';
 import { ArrowLeft, PackageCheck, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import ActionDialog from '@/components/pos/action-dialog';
-import type { Amount, Choice } from '@/components/pos/types';
+import type { Amount, Choice, PageData } from '@/components/pos/types';
 import {
     cents,
+    dateTime,
     FormErrors,
+    Modal,
     money,
     PageHeading,
+    Pagination,
     Status,
     Table,
     usePos,
@@ -18,6 +21,7 @@ type Item = {
     product_id: number;
     product: Choice & { sku: string };
     quantity: number;
+    quantity_received: number;
     unit_cost: Amount;
     subtotal: Amount;
 };
@@ -33,6 +37,13 @@ type Purchase = {
     total_amount: Amount;
 };
 type Option = Choice & { sku: string; cost_price: Amount };
+type Receipt = {
+    id: number;
+    product: Choice & { sku: string };
+    user: Choice;
+    quantity: number;
+    created_at: string;
+};
 type Line = {
     key: number;
     product_id: string;
@@ -40,13 +51,118 @@ type Line = {
     unit_cost: string;
 };
 
+function ReceiveDelivery({
+    purchase,
+    close,
+}: {
+    purchase: Purchase;
+    close: () => void;
+}) {
+    const [outstanding] = useState(() =>
+        purchase.items.filter((item) => item.quantity > item.quantity_received),
+    );
+    const form = useForm({
+        items: outstanding.map((item) => ({
+            id: item.id,
+            expected_received: item.quantity_received,
+            quantity: '',
+        })),
+    });
+    const hasQuantity = form.data.items.some(
+        (line) => Number(line.quantity) > 0,
+    );
+
+    return (
+        <Modal
+            open
+            close={close}
+            title="Receive delivery"
+            description="Enter the quantities that arrived. Leave other items blank."
+        >
+            <form
+                className="pos-form"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    form.transform((data) => ({
+                        items: data.items.filter(
+                            (line) => Number(line.quantity) > 0,
+                        ),
+                    }));
+                    form.post(`/purchases/${purchase.id}/receive`, {
+                        preserveScroll: true,
+                        onSuccess: close,
+                    });
+                }}
+            >
+                <Table headers={['Product', 'Outstanding', 'Arrived']}>
+                    {outstanding.map((item, index) => {
+                        const remaining =
+                            item.quantity - item.quantity_received;
+
+                        return (
+                            <tr key={item.id}>
+                                <td>{item.product.name}</td>
+                                <td>{remaining}</td>
+                                <td>
+                                    <input
+                                        aria-label={`Arrived for ${item.product.name} (${item.product.sku})`}
+                                        className="w-24"
+                                        type="number"
+                                        min="0"
+                                        max={remaining}
+                                        step="1"
+                                        value={form.data.items[index].quantity}
+                                        onChange={(event) =>
+                                            form.setData(
+                                                'items',
+                                                form.data.items.map((entry) =>
+                                                    entry.id === item.id
+                                                        ? {
+                                                              ...entry,
+                                                              quantity:
+                                                                  event.target
+                                                                      .value,
+                                                          }
+                                                        : entry,
+                                                ),
+                                            )
+                                        }
+                                    />
+                                </td>
+                            </tr>
+                        );
+                    })}
+                </Table>
+                <FormErrors errors={form.errors} />
+                <div className="pos-form-footer">
+                    <button
+                        type="button"
+                        className="pos-button"
+                        onClick={close}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        className="pos-button pos-primary"
+                        disabled={form.processing || !hasQuantity}
+                    >
+                        Record delivery
+                    </button>
+                </div>
+            </form>
+        </Modal>
+    );
+}
+
 export default function PurchasePage({
     purchase,
+    receipts,
     products,
     suppliers,
     today,
 }: {
     purchase: Purchase | null;
+    receipts: PageData<Receipt> | null;
     products: Option[];
     suppliers: Choice[];
     today: string;
@@ -86,10 +202,20 @@ export default function PurchasePage({
         <>
             <Head title={purchase ? 'Purchase order' : 'New purchase'} />
             <div className="pos-content">
-                <div>
+                <div className="pos-actions">
                     <Link href="/purchases" className="pos-button">
                         <ArrowLeft size={16} /> Purchases
                     </Link>
+                    {purchase &&
+                        can('view suppliers') &&
+                        can('view purchases') && (
+                            <Link
+                                href={`/catalog/suppliers/${purchase.supplier_id}/purchases`}
+                                className="pos-button"
+                            >
+                                Supplier order history
+                            </Link>
+                        )}
                 </div>
                 <PageHeading
                     title={purchase ? 'Purchase order' : 'New purchase'}
@@ -98,15 +224,22 @@ export default function PurchasePage({
                         purchase && (
                             <>
                                 <Status value={purchase.status} />
-                                {pending && can('receive purchases') && (
-                                    <button
-                                        type="button"
-                                        className="pos-button pos-primary"
-                                        onClick={() => setAction('receive')}
-                                    >
-                                        <PackageCheck size={17} /> Receive goods
-                                    </button>
-                                )}
+                                {purchase.status !== 'received' &&
+                                    purchase.items.some(
+                                        (item) =>
+                                            item.quantity >
+                                            item.quantity_received,
+                                    ) &&
+                                    can('receive purchases') && (
+                                        <button
+                                            type="button"
+                                            className="pos-button pos-primary"
+                                            onClick={() => setAction('receive')}
+                                        >
+                                            <PackageCheck size={17} /> Receive
+                                            delivery
+                                        </button>
+                                    )}
                                 {pending && can('delete purchases') && (
                                     <button
                                         type="button"
@@ -379,7 +512,9 @@ export default function PurchasePage({
                             <Table
                                 headers={[
                                     'Product',
-                                    'Qty',
+                                    'Ordered',
+                                    'Received',
+                                    'Outstanding',
                                     'Unit cost',
                                     'Amount',
                                 ]}
@@ -388,6 +523,11 @@ export default function PurchasePage({
                                     <tr key={item.id}>
                                         <td>{item.product.name}</td>
                                         <td>{item.quantity}</td>
+                                        <td>{item.quantity_received}</td>
+                                        <td>
+                                            {item.quantity -
+                                                item.quantity_received}
+                                        </td>
                                         <td>{format(item.unit_cost)}</td>
                                         <td>{format(item.subtotal)}</td>
                                     </tr>
@@ -399,26 +539,50 @@ export default function PurchasePage({
                         </section>
                     )
                 )}
+                {!!receipts?.data.length && (
+                    <section className="pos-surface">
+                        <div className="pos-surface-heading">
+                            <h2>Delivery history</h2>
+                        </div>
+                        <Table
+                            headers={[
+                                'Recorded at',
+                                'Product',
+                                'Arrived',
+                                'Received by',
+                            ]}
+                        >
+                            {receipts.data.map((receipt) => (
+                                <tr key={receipt.id}>
+                                    <td>{dateTime(receipt.created_at)}</td>
+                                    <td>
+                                        {receipt.product.name} ·{' '}
+                                        {receipt.product.sku}
+                                    </td>
+                                    <td>{receipt.quantity}</td>
+                                    <td>{receipt.user.name}</td>
+                                </tr>
+                            ))}
+                        </Table>
+                        <Pagination data={receipts} />
+                    </section>
+                )}
             </div>
-            {purchase && action && (
-                <ActionDialog
-                    action={`/purchases/${purchase.id}${action === 'receive' ? '/receive' : ''}`}
+            {purchase && action === 'receive' && (
+                <ReceiveDelivery
+                    purchase={purchase}
                     close={() => setAction(null)}
-                    title={
-                        action === 'receive'
-                            ? 'Receive purchase order?'
-                            : 'Delete purchase order?'
-                    }
-                    description={
-                        action === 'receive'
-                            ? 'All quantities on the saved order will be added to inventory.'
-                            : 'The pending order and its lines will be removed.'
-                    }
-                    button={
-                        action === 'receive' ? 'Receive goods' : 'Delete order'
-                    }
-                    method={action === 'receive' ? 'post' : 'delete'}
-                    danger={action === 'delete'}
+                />
+            )}
+            {purchase && action === 'delete' && (
+                <ActionDialog
+                    action={`/purchases/${purchase.id}`}
+                    close={() => setAction(null)}
+                    title="Delete purchase order?"
+                    description="The pending order and its lines will be removed."
+                    button="Delete order"
+                    method="delete"
+                    danger
                 />
             )}
         </>

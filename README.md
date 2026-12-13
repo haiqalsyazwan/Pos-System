@@ -38,6 +38,8 @@ $admin->assignRole('Admin');
 
 Sign in and use **Staff** to create employee accounts. Create categories, products, suppliers, and a register, then add stock through **Inventory → Adjust** or receive a purchase order. Open a shift before taking a sale. Closing a shift compares counted cash with the opening float and recorded cash transactions.
 
+On a purchase order, select **Receive delivery** and enter the quantities that arrived. Only those quantities are added to inventory. The order stays open until all items are received. Once the first delivery is recorded, the order lines are locked to preserve the delivery history. Use **Suppliers → Order history** to review a supplier's past orders and outstanding quantities.
+
 Cash checkout calculates change. A card or transfer entry records a payment already completed on an external terminal or banking app. A refund or cancellation records a full reversal and returns the items to inventory. Complete any external refund through the original payment provider.
 
 ### Demo data
@@ -48,9 +50,9 @@ For a disposable local database, set `POS_DEMO=true`, then run:
 php artisan db:seed --class=DemoPosSeeder
 ```
 
-| Role | Email | Password |
-| --- | --- | --- |
-| Admin | `admin@gmail.com` | `admin123` |
+| Role    | Email               | Password     |
+| ------- | ------------------- | ------------ |
+| Admin   | `admin@gmail.com`   | `admin123`   |
 | Manager | `manager@gmail.com` | `manager123` |
 | Cashier | `cashier@gmail.com` | `cashier123` |
 

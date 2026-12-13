@@ -99,7 +99,9 @@ export function Status({ value }: { value: string }) {
         'in stock',
     ].includes(value)
         ? 'green'
-        : ['pending', 'low stock', 'refunded'].includes(value)
+        : ['pending', 'partially received', 'low stock', 'refunded'].includes(
+                value,
+            )
           ? 'amber'
           : 'neutral';
 

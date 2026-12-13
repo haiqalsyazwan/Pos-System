@@ -11,6 +11,7 @@ class PurchaseItem extends Model
         'purchase_id',
         'product_id',
         'quantity',
+        'quantity_received',
         'unit_cost',
         'subtotal',
     ];
@@ -19,6 +20,7 @@ class PurchaseItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'quantity_received' => 'integer',
             'unit_cost' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];

@@ -69,8 +69,9 @@
     max-width: 37vw;
     height: auto;
 }
-.dark .pos-brand {
-    background: #f4f7f5;
+.dark .pos-brand img {
+    /* Lighten the navy wordmark while keeping the accent blue. */
+    filter: invert(1) hue-rotate(180deg);
 }
 .pos-location {
     margin: 0 13px 12px;

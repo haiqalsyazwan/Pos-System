@@ -6,6 +6,7 @@ use App\Models\Product;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -15,20 +16,28 @@ class ProductImages
 
     public const MAX_DIMENSION = 4096;
 
+    public const MAX_ENCODED_LENGTH = (int) ((self::MAX_UPLOAD_KB * 1024 + 2) / 3) * 4;
+
     public function browserUploadLimit(): int
     {
-        if (! filter_var(ini_get('file_uploads'), FILTER_VALIDATE_BOOLEAN)) {
-            return 0;
+        $postLimit = ini_parse_quantity((string) ini_get('post_max_size'));
+
+        if ($postLimit <= 0) {
+            return self::MAX_UPLOAD_KB * 1024;
         }
 
-        // Reserve room for the other multipart fields if PHP's request limit is low.
-        return (int) max(0, min(self::MAX_UPLOAD_KB * 1024, UploadedFile::getMaxFilesize() - 16 * 1024));
+        // The JSON request needs room for base64 expansion and the other product fields.
+        $remaining = max(0, min($postLimit, self::MAX_ENCODED_LENGTH + 16384) - 16384);
+
+        return min(self::MAX_UPLOAD_KB * 1024, intdiv($remaining * 3, 4));
     }
 
     /** @param array<string, mixed> $attributes */
-    public function saveProduct(Product $product, array $attributes, ?UploadedFile $image, bool $removeImage): void
+    public function saveProduct(Product $product, array $attributes, ?UploadedFile $image, bool $removeImage, ?string $encodedImage = null): void
     {
-        $newPath = $image ? $image->store('product-images', 'local') : null;
+        $newPath = $encodedImage !== null
+            ? $this->storeEncodedImage($encodedImage)
+            : $image?->store('product-images', 'local');
 
         if ($newPath === false) {
             throw ValidationException::withMessages(['image' => 'The picture could not be saved. Please try uploading it again.']);
@@ -56,6 +65,35 @@ class ProductImages
         }
 
         $this->deleteFile($oldPath);
+    }
+
+    private function storeEncodedImage(string $encodedImage): string
+    {
+        $bytes = base64_decode($encodedImage, strict: true);
+
+        if ($bytes === false || $bytes === '' || strlen($bytes) > self::MAX_UPLOAD_KB * 1024) {
+            throw ValidationException::withMessages(['image_data' => 'Choose a valid picture under 2 MB after resizing.']);
+        }
+
+        $image = @getimagesizefromstring($bytes);
+        $extension = match ($image[2] ?? null) {
+            IMAGETYPE_JPEG => 'jpg',
+            IMAGETYPE_PNG => 'png',
+            IMAGETYPE_WEBP => 'webp',
+            default => null,
+        };
+
+        if ($image === false || $extension === null || $image[0] > self::MAX_DIMENSION || $image[1] > self::MAX_DIMENSION) {
+            throw ValidationException::withMessages(['image_data' => 'Choose a JPEG, PNG, or WebP picture up to 4096 pixels per side.']);
+        }
+
+        $path = 'product-images/'.Str::random(40).'.'.$extension;
+
+        if (! Storage::disk('local')->put($path, $bytes)) {
+            throw ValidationException::withMessages(['image_data' => 'The server could not save the picture. Check that the app’s storage folder is writable.']);
+        }
+
+        return $path;
     }
 
     public function deleteProduct(Product $product): void

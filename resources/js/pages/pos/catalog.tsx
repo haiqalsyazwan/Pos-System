@@ -2,7 +2,10 @@ import { Head, useForm, usePage } from '@inertiajs/react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import ActionDialog from '@/components/pos/action-dialog';
-import { prepareProductPicture } from '@/components/pos/prepare-product-picture';
+import {
+    encodeProductPicture,
+    prepareProductPicture,
+} from '@/components/pos/prepare-product-picture';
 import type { PictureUpload } from '@/components/pos/prepare-product-picture';
 import type { Choice, PageData } from '@/components/pos/types';
 import {
@@ -155,11 +158,11 @@ function Editor({
             ];
         }),
     );
-    const form = useForm<Record<string, string | boolean | File | null>>({
+    const form = useForm<Record<string, string | boolean | null>>({
         ...defaults,
         is_active: selected?.is_active ?? true,
         ...(resource === 'products'
-            ? { image: null, remove_image: false }
+            ? { image_data: null, remove_image: false }
             : {}),
     });
     const url = `/catalog/${resource}`;
@@ -169,7 +172,7 @@ function Editor({
     const [preparingPicture, setPreparingPicture] = useState(false);
     const [pictureError, setPictureError] = useState<string | null>(null);
     const [pictureResized, setPictureResized] = useState(false);
-    const file = form.data.image;
+    const hasPicture = typeof form.data.image_data === 'string';
     const existingImage =
         typeof selected?.image_key === 'string' ? selected.image_key : null;
     const existingUrl =
@@ -184,16 +187,17 @@ function Editor({
         setPreparingPicture(true);
         setPictureError(null);
         setPictureResized(false);
-        form.clearErrors('image');
+        form.clearErrors('image', 'image_data');
 
         try {
             const prepared = await prepareProductPicture(image, pictureUpload);
+            const encoded = await encodeProductPicture(prepared);
             if (request === pictureRequest.current) {
                 setPreviewUrl(URL.createObjectURL(prepared));
                 setPictureResized(prepared !== image);
                 form.setData((current) => ({
                     ...current,
-                    image: prepared,
+                    image_data: encoded,
                     remove_image: false,
                 }));
             }
@@ -250,14 +254,7 @@ function Editor({
                     }
 
                     const options = { preserveScroll: true, onSuccess: close };
-                    if (selected && resource === 'products' && file) {
-                        form.transform((data) => ({ ...data, _method: 'PUT' }));
-                        form.post(`${url}/${selected.id}`, {
-                            ...options,
-                            forceFormData: true,
-                        });
-                    } else if (selected) {
-                        form.transform((data) => data);
+                    if (selected) {
                         form.put(`${url}/${selected.id}`, options);
                     } else {
                         form.post(url, options);
@@ -351,7 +348,7 @@ function Editor({
                                 form.data.remove_image ? null : existingImage
                             }
                             url={
-                                file
+                                hasPicture
                                     ? previewUrl
                                     : form.data.remove_image
                                       ? null
@@ -401,7 +398,7 @@ function Editor({
                                     Dismiss upload error
                                 </button>
                             )}
-                            {(file ||
+                            {(hasPicture ||
                                 (!form.data.remove_image &&
                                     (existingImage || existingUrl))) && (
                                 <button
@@ -412,14 +409,14 @@ function Editor({
                                         setPreparingPicture(false);
                                         setPictureError(null);
                                         setPictureResized(false);
-                                        form.clearErrors('image');
+                                        form.clearErrors('image', 'image_data');
                                         if (fileInput.current) {
                                             fileInput.current.value = '';
                                         }
                                         setPreviewUrl(null);
                                         form.setData({
                                             ...form.data,
-                                            image: null,
+                                            image_data: null,
                                             remove_image: Boolean(
                                                 existingImage || existingUrl,
                                             ),

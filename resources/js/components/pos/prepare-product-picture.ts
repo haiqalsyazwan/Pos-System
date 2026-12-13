@@ -85,3 +85,26 @@ export async function prepareProductPicture(
         URL.revokeObjectURL(source);
     }
 }
+
+export function encodeProductPicture(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        const readError = () =>
+            reject(
+                new Error('This picture could not be read. Try another file.'),
+            );
+
+        reader.onerror = readError;
+        reader.onabort = readError;
+        reader.onload = () => {
+            if (typeof reader.result !== 'string') {
+                readError();
+                return;
+            }
+
+            resolve(reader.result.slice(reader.result.indexOf(',') + 1));
+        };
+
+        reader.readAsDataURL(file);
+    });
+}

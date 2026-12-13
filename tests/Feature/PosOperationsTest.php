@@ -85,6 +85,33 @@ test('product pictures can be uploaded, displayed in checkout, replaced, and rem
     $this->get($firstUrl)->assertNotFound();
 });
 
+test('product pictures submitted as JSON are validated and stored without PHP file uploads', function () {
+    Storage::fake('local');
+    $data = [
+        'name' => 'Chocolate Cake', 'sku' => 'FOOD-JSON', 'category_id' => $this->product->category_id,
+        'is_active' => true, 'cost_price' => '2.00', 'selling_price' => '5.00', 'minimum_stock' => 1,
+    ];
+
+    $this->actingAs($this->manager)->postJson('/catalog/products', [
+        ...$data, 'image_data' => base64_encode('not a picture'),
+    ])->assertUnprocessable()->assertJsonValidationErrors('image_data');
+    Storage::disk('local')->assertDirectoryEmpty('product-images');
+
+    $this->postJson('/catalog/products', [
+        ...$data, 'image_data' => base64_encode(file_get_contents(public_path('images/cookie.webp'))),
+    ])->assertRedirect('/catalog/products');
+
+    $product = Product::query()->where('sku', 'FOOD-JSON')->sole();
+    Storage::disk('local')->assertExists($product->image_path);
+    $this->get($product->image_url)->assertOk()->assertHeader('Content-Type', 'image/webp');
+
+    $this->putJson("/catalog/products/{$product->id}", [
+        ...$data, 'image_data' => base64_encode(file_get_contents(public_path('images/croissant.webp'))),
+    ])->assertRedirect();
+
+    Storage::disk('local')->assertMissing($product->image_path)->assertExists($product->fresh()->image_path);
+});
+
 test('cash checkout records change, a receipt and stock exactly once even when resubmitted', function () {
     $this->actingAs($this->cashier)->post('/shifts', [
         'register_id' => $this->register->id, 'opening_cash' => '100.00', 'go_to_checkout' => true,

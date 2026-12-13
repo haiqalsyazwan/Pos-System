@@ -15,6 +15,14 @@ use RuntimeException;
 
 class DemoPosSeeder extends Seeder
 {
+    private const DEFAULT_DEMO_PASSWORD = 'CounterlineDemo2026!';
+
+    private const STAFF_ACCOUNTS = [
+        ['Demo Admin', 'admin@gmail.com', 'admin123', 'Admin'],
+        ['Demo Manager', 'manager@gmail.com', 'manager123', 'Manager'],
+        ['Demo Cashier', 'cashier@gmail.com', 'cashier123', 'Cashier'],
+    ];
+
     private const PRODUCTS = [
         ['Flat White', 'COF-001', 'Coffee', '4.50', '1.25', 42, 'flat-white'],
         ['Iced Oat Latte', 'COF-002', 'Coffee', '5.75', '1.65', 32, 'oat-latte'],
@@ -28,21 +36,24 @@ class DemoPosSeeder extends Seeder
 
     public function run(): void
     {
-        $password = config('pos.demo_password');
+        if (! app()->environment('local') || ! config('pos.demo')) {
+            throw new RuntimeException('Demo seeding requires a local environment and POS_DEMO=true.');
+        }
 
-        if (! app()->environment('local') || ! config('pos.demo') || ! is_string($password) || strlen($password) < 12) {
-            throw new RuntimeException('Demo seeding requires a local environment, POS_DEMO=true, and a demo password of at least 12 characters.');
+        $password = config('pos.demo_password') ?? self::DEFAULT_DEMO_PASSWORD;
+
+        if (! is_string($password) || strlen($password) < 12) {
+            throw new RuntimeException('POS_DEMO_PASSWORD must be at least 12 characters when set.');
         }
 
         $this->call(RolePermissionSeeder::class);
 
         DB::transaction(function () use ($password): void {
-            $admin = User::query()->firstOrCreate(['email' => 'demo@counterline.test'], [
-                'name' => 'Alex Morgan',
-                'password' => $password,
-            ]);
-            $admin->forceFill(['email_verified_at' => now()])->save();
-            $admin->syncRoles(['Admin']);
+            $admin = $this->seedAccount('Alex Morgan', 'demo@counterline.test', $password, 'Admin');
+
+            foreach (self::STAFF_ACCOUNTS as [$name, $email, $staffPassword, $role]) {
+                $this->seedAccount($name, $email, $staffPassword, $role);
+            }
 
             $supplier = Supplier::query()->firstOrCreate(['name' => 'Juniper Provisions'], ['company_name' => 'Juniper Provisions Co.']);
 
@@ -69,7 +80,8 @@ class DemoPosSeeder extends Seeder
             Register::query()->firstOrCreate(['code' => 'COUNTER-02'], ['name' => 'Side Counter', 'location' => 'Front of house']);
             $register = Register::query()->firstOrCreate(['code' => 'COUNTER-01'], ['name' => 'Main Counter', 'location' => 'Front of house']);
 
-            if (! CashierShift::query()->where('user_id', $admin->id)->exists()
+            if ($admin->hasRole('Admin', 'web')
+                && ! CashierShift::query()->where('user_id', $admin->id)->exists()
                 && ! CashierShift::query()->where('register_id', $register->getKey())->where('status', 'open')->exists()) {
                 CashierShift::query()->create([
                     'user_id' => $admin->id,
@@ -80,5 +92,20 @@ class DemoPosSeeder extends Seeder
                 ]);
             }
         }, 3);
+    }
+
+    private function seedAccount(string $name, string $email, string $password, string $role): User
+    {
+        $user = User::query()->firstOrCreate(['email' => $email], [
+            'name' => $name,
+            'password' => $password,
+        ]);
+
+        if ($user->wasRecentlyCreated) {
+            $user->forceFill(['email_verified_at' => now()])->save();
+            $user->assignRole($role);
+        }
+
+        return $user;
     }
 }

@@ -42,13 +42,19 @@ Cash checkout calculates change. A card or transfer entry records a payment alre
 
 ### Demo data
 
-For a disposable local database, set `POS_DEMO=true` and a unique `POS_DEMO_PASSWORD` of at least 12 characters, then run:
+For a disposable local database, set `POS_DEMO=true`, then run:
 
 ```bash
 php artisan db:seed --class=DemoPosSeeder
 ```
 
-Sign in as `demo@counterline.test` with the password you set. The demo includes an eight-item café catalog and an open register shift.
+| Role | Email | Password |
+| --- | --- | --- |
+| Admin | `admin@gmail.com` | `admin123` |
+| Manager | `manager@gmail.com` | `manager123` |
+| Cashier | `cashier@gmail.com` | `cashier123` |
+
+The demo also includes an eight-item café catalog and an open register shift under `demo@counterline.test`. Its default password is `CounterlineDemo2026!`. Set `POS_DEMO_PASSWORD` to a value of at least 12 characters before seeding to override that account’s default. Reseeding preserves existing accounts’ passwords and roles.
 
 ### Verification
 

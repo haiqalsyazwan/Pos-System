@@ -2,9 +2,12 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Support\Facades\Gate;
 
+/** @property int $user_id */
 class CashierShift extends Model
 {
     protected $fillable = [
@@ -30,6 +33,16 @@ class CashierShift extends Model
             'opened_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
+    }
+
+    /** @param Builder<CashierShift> $query */
+    public function scopeVisibleTo(Builder $query, User $user): void
+    {
+        Gate::forUser($user)->authorize('viewAny', self::class);
+
+        if (! $user->canViewAllCashierRecords()) {
+            $query->where($this->qualifyColumn('user_id'), $user->id);
+        }
     }
 
     public function register(): BelongsTo

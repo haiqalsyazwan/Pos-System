@@ -1,7 +1,6 @@
 import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
-import { usePos } from '@/components/pos/ui';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -18,8 +17,6 @@ type Props = {
 };
 
 export default function Login({ status, canResetPassword }: Props) {
-    const { registrationUrl } = usePos();
-
     return (
         <>
             <Head title="Log in" />
@@ -96,15 +93,6 @@ export default function Login({ status, canResetPassword }: Props) {
                     </>
                 )}
             </Form>
-
-            {registrationUrl && (
-                <div className="mt-6 text-center text-sm text-muted-foreground">
-                    New to Counterline?{' '}
-                    <TextLink href={registrationUrl} tabIndex={6}>
-                        Register
-                    </TextLink>
-                </div>
-            )}
 
             {status && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">

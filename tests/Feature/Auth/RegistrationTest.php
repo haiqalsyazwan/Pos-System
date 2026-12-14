@@ -1,36 +1,15 @@
 <?php
 
-use Inertia\Testing\AssertableInertia as Assert;
-use Laravel\Fortify\Features;
+test('public account registration is disabled', function () {
+    $this->get('/register')->assertNotFound();
 
-beforeEach(function () {
-    $this->skipUnlessFortifyHas(Features::registration());
-});
+    $this->post('/register', [
+        'name' => 'Uninvited User',
+        'email' => 'uninvited@example.com',
+        'password' => 'test-password',
+        'password_confirmation' => 'test-password',
+    ])->assertNotFound();
 
-test('registration screen can be rendered', function () {
-    $registrationUrl = route('register', absolute: false);
-
-    $this->get(route('home'))->assertInertia(fn (Assert $page) => $page
-        ->component('welcome')
-        ->where('registrationUrl', $registrationUrl));
-
-    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page
-        ->component('auth/login')
-        ->where('registrationUrl', $registrationUrl));
-
-    $response = $this->get(route('register'));
-
-    $response->assertOk();
-});
-
-test('new users can register', function () {
-    $response = $this->post(route('register.store'), [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
-
-    $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+    $this->assertGuest();
+    $this->assertDatabaseMissing('users', ['email' => 'uninvited@example.com']);
 });

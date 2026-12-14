@@ -4,7 +4,6 @@ namespace App\Http\Middleware;
 
 use App\Models\User;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -43,7 +42,6 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'name' => config('app.name'),
-            'registrationUrl' => fn () => ! $user && Route::has('register') ? route('register', absolute: false) : null,
             'auth' => [
                 'user' => $user,
                 'roles' => fn () => $user?->getRoleNames()->all() ?? [],

@@ -36,7 +36,7 @@ $admin->forceFill(['email_verified_at' => now()])->save();
 $admin->assignRole('Admin');
 ```
 
-Sign in and use **Staff** to create employee accounts. Create categories, products, suppliers, and a register, then add stock through **Inventory → Adjust** or receive a purchase order. Open a shift before taking a sale. Closing a shift compares counted cash with the opening float and recorded cash transactions.
+Counterline is for staff use. Sign in as an Admin and use **Staff** to create employee accounts. Create categories, products, suppliers, and a register, then add stock through **Inventory → Adjust** or receive a purchase order. Open a shift before taking a sale. Closing a shift compares counted cash with the opening float and recorded cash transactions.
 
 On a purchase order, select **Receive delivery** and enter the quantities that arrived. Only those quantities are added to inventory. The order stays open until all items are received. Once the first delivery is recorded, the order lines are locked to preserve the delivery history. Use **Suppliers → Order history** to review a supplier's past orders and outstanding quantities.
 

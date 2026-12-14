@@ -69,5 +69,4 @@ export type PosPage = {
     auth: { user: User | null; roles: string[]; permissions: string[] };
     pos: { store: string; currency: string };
     notice: string | null;
-    registrationUrl: string | null;
 };

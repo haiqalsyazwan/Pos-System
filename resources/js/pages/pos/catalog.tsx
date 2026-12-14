@@ -167,7 +167,14 @@ function Editor({
             : {}),
         is_active: selected?.is_active ?? true,
         ...(resource === 'products'
-            ? { image_data: null, remove_image: false }
+            ? {
+                  image_data: null,
+                  remove_image: false,
+                  ingredient_cost:
+                      typeof selected?.ingredient_cost === 'string'
+                          ? selected.ingredient_cost
+                          : '',
+              }
             : {}),
     });
     const url = `/catalog/${resource}`;
@@ -359,12 +366,14 @@ function Editor({
                         Stock unit
                         <select
                             value={fieldValue('ingredient_unit')}
-                            onChange={(event) =>
+                            onChange={(event) => {
                                 form.setData(
                                     'ingredient_unit',
                                     event.target.value,
-                                )
-                            }
+                                );
+                                if (!event.target.value)
+                                    form.setData('ingredient_cost', '');
+                            }}
                         >
                             <option value="">Sellable product</option>
                             <option value="g">Ingredient · grams (g)</option>
@@ -380,6 +389,35 @@ function Editor({
                         </small>
                     </label>
                 )}
+                {resource === 'products' &&
+                    (selected?.ingredient_unit ||
+                        form.data.ingredient_unit) && (
+                        <label>
+                            Recipe cost per{' '}
+                            {String(
+                                selected?.ingredient_unit ||
+                                    form.data.ingredient_unit,
+                            )}
+                            <input
+                                type="number"
+                                min="0"
+                                max="999999.999999"
+                                step="0.000001"
+                                value={fieldValue('ingredient_cost')}
+                                onChange={(event) =>
+                                    form.setData(
+                                        'ingredient_cost',
+                                        event.target.value,
+                                    )
+                                }
+                            />
+                            <small>
+                                Optional. Enter the cost per stock unit,
+                                including fractions of a cent. If blank, recipes
+                                use the unit cost above.
+                            </small>
+                        </label>
+                    )}
                 {resource === 'products' && selected?.ingredient_unit && (
                     <p className="pos-muted">
                         Ingredient stock unit: {selected.ingredient_unit}

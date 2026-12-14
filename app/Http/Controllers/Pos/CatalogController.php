@@ -184,6 +184,10 @@ class CatalogController extends Controller
                 'sku' => ['required', 'string', 'max:80', $unique('sku')],
                 'barcode' => ['nullable', 'string', 'max:80', $unique('barcode')],
                 'cost_price' => $amount,
+                'ingredient_cost' => [
+                    $model->getAttribute('ingredient_unit') || (! $model->exists && $request->filled('ingredient_unit')) ? 'nullable' : 'prohibited',
+                    'numeric', 'decimal:0,6', 'between:0,999999.999999',
+                ],
                 'selling_price' => $amount,
                 'minimum_stock' => ['required', 'integer', 'between:0,999999'],
                 'description' => ['nullable', 'string', 'max:500'],

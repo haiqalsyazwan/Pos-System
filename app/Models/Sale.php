@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\MorphMany;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -78,6 +79,13 @@ class Sale extends Model
     public function items(): HasMany
     {
         return $this->hasMany(SaleItem::class);
+    }
+
+    /** @return MorphMany<InventoryMovement, $this> */
+    public function restocks(): MorphMany
+    {
+        return $this->morphMany(InventoryMovement::class, 'reference')
+            ->whereIn('type', ['refunded', 'cancelled'])->where('quantity', '>', 0);
     }
 
     /** @return HasMany<Payment, $this> */

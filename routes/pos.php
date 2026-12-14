@@ -57,6 +57,9 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
             ->whereNumber('supplier')->middleware(['can:view suppliers', 'can:view purchases'])->name('suppliers.purchases');
 
         Route::get('reports', [OperationsController::class, 'reports'])->middleware('can:view reports')->name('reports');
+        Route::get('reports/products', [OperationsController::class, 'productSales'])->middleware('can:view reports')->name('reports.products');
+        Route::get('reports/products/export', [OperationsController::class, 'exportProductSales'])
+            ->middleware(['can:view reports', 'can:export reports'])->name('reports.products.export');
         Route::get('reports/export', [OperationsController::class, 'export'])->middleware('can:export reports')->name('reports.export');
 
         Route::get('staff/users', [StaffController::class, 'users'])->middleware('can:view users')->name('users');

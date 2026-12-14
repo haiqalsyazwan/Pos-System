@@ -44,6 +44,8 @@ For prepared food, create each ingredient from **Products → Add product** and 
 
 Cash checkout calculates change. A card or transfer entry records a payment already completed on an external terminal or banking app. A refund or cancellation records a full reversal and returns the items to inventory. Complete any external refund through the original payment provider.
 
+In **Reports → Product sales & profit**, choose a date range to see units sold, net sales before tax, product cost, and gross profit by product. Checkout saves the ingredient or unit cost for each sale, so editing a recipe or cost affects future sales only. Set a fractional recipe cost per gram, millilitre, or piece on the ingredient when needed. Older sales appear in sales totals with unavailable costs. Refunds apply to the original sale date, and ingredients used in refunded meals remain a cost.
+
 ### Demo data
 
 For a disposable local database, set `POS_DEMO=true`, then run:

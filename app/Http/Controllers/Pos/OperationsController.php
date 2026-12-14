@@ -10,10 +10,12 @@ use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
 use App\Services\Money;
+use App\Services\ProductSales;
 use App\Services\StockLedger;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\ValidationException;
@@ -172,6 +174,54 @@ class OperationsController extends Controller
             'gross' => Money::cents((clone $query)->where('amount', '>=', 0)->sum('amount')),
             'reversed' => Money::cents((clone $query)->where('amount', '<', 0)->sum('amount')),
         ]);
+    }
+
+    public function productSales(Request $request, ProductSales $report): Response
+    {
+        [$from, $to] = $this->dates($request);
+        $rows = $report->forPeriod($from, $to);
+        $page = LengthAwarePaginator::resolveCurrentPage();
+        $perPage = 25;
+        $products = new LengthAwarePaginator(
+            array_slice($rows, ($page - 1) * $perPage, $perPage), count($rows), $perPage, $page,
+            ['path' => $request->url(), 'query' => ['from' => $from, 'to' => $to]],
+        );
+
+        return Inertia::render('pos/product-sales', [
+            'from' => $from,
+            'to' => $to,
+            'products' => $products,
+        ]);
+    }
+
+    public function exportProductSales(Request $request, ProductSales $report): StreamedResponse
+    {
+        [$from, $to] = $this->dates($request);
+
+        return response()->streamDownload(function () use ($report, $from, $to): void {
+            $output = fopen('php://output', 'w');
+
+            if ($output === false) {
+                return;
+            }
+
+            fputcsv($output, ['Product', 'SKU', 'Units sold', 'Units reversed', 'Net sales before tax', 'Product cost', 'Gross profit', 'Currency'], escape: '');
+
+            foreach ($report->forPeriod($from, $to) as $row) {
+                fputcsv($output, [
+                    $this->csvText($row['name']),
+                    $this->csvText($row['sku']),
+                    $row['units'],
+                    $row['reversed_units'],
+                    Money::decimal($row['revenue_cents']),
+                    $row['cost_cents'] === null ? '' : Money::decimal($row['cost_cents']),
+                    $row['profit_cents'] === null ? '' : Money::decimal($row['profit_cents']),
+                    $this->csvText($row['currency']),
+                ], escape: '');
+            }
+
+            fclose($output);
+        }, "product-sales-{$from}-{$to}.csv", ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 
     public function export(Request $request): StreamedResponse

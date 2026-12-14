@@ -1,10 +1,9 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, Link } from '@inertiajs/react';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import ReportDates from '@/components/pos/report-dates';
 import type { Amount } from '@/components/pos/types';
 import {
     Empty,
-    FormErrors,
     money,
     PageHeading,
     Table,
@@ -32,8 +31,7 @@ export default function Reports({
     gross,
     reversed,
 }: Props) {
-    const { pos, can, format, errors } = usePos();
-    const [range, setRange] = useState({ from, to });
+    const { pos, can, format } = usePos();
     const params = new URLSearchParams({ from, to });
 
     return (
@@ -44,64 +42,26 @@ export default function Reports({
                     title="Sales reports"
                     description="Payment totals by date and method. Reversals appear on the day they were recorded."
                     action={
-                        can('export reports') && (
-                            <a
-                                href={`/reports/export?${params.toString()}`}
-                                className="pos-button"
+                        <>
+                            <Link
+                                href="/reports/products"
+                                data={{ from, to }}
+                                className="pos-button pos-primary"
                             >
-                                <Download size={17} /> Export CSV
-                            </a>
-                        )
+                                Product sales &amp; profit
+                            </Link>
+                            {can('export reports') && (
+                                <a
+                                    href={`/reports/export?${params.toString()}`}
+                                    className="pos-button"
+                                >
+                                    <Download size={17} /> Export payments CSV
+                                </a>
+                            )}
+                        </>
                     }
                 />
-                <section className="pos-surface pos-detail-card">
-                    <form
-                        className="pos-form"
-                        onSubmit={(event) => {
-                            event.preventDefault();
-                            router.get('/reports', range, {
-                                preserveState: true,
-                            });
-                        }}
-                    >
-                        <div className="pos-field-grid">
-                            <label>
-                                From
-                                <input
-                                    required
-                                    type="date"
-                                    value={range.from}
-                                    onChange={(event) =>
-                                        setRange({
-                                            ...range,
-                                            from: event.target.value,
-                                        })
-                                    }
-                                />
-                            </label>
-                            <label>
-                                To
-                                <input
-                                    required
-                                    type="date"
-                                    value={range.to}
-                                    onChange={(event) =>
-                                        setRange({
-                                            ...range,
-                                            to: event.target.value,
-                                        })
-                                    }
-                                />
-                            </label>
-                        </div>
-                        <FormErrors errors={errors} />
-                        <div>
-                            <button className="pos-button pos-primary">
-                                Apply dates
-                            </button>
-                        </div>
-                    </form>
-                </section>
+                <ReportDates path="/reports" from={from} to={to} />
                 <section className="pos-metrics" aria-label="Payment totals">
                     {[
                         ['Gross payments', gross],

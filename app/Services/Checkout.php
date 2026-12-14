@@ -8,6 +8,8 @@ use App\Models\Payment;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\User;
+use Brick\Math\BigDecimal;
+use Brick\Math\RoundingMode;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -80,7 +82,7 @@ final class Checkout
                 $subtotal += $unit * $item['quantity'];
             }
 
-            $ingredients = Product::query()->whereKey(array_keys($requirements))->orderBy('id')->lockForUpdate()->get();
+            $ingredients = Product::query()->whereKey(array_keys($requirements))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
 
             foreach ($ingredients as $ingredient) {
                 if (! $ingredient->is_active || $ingredient->stock_quantity < $requirements[$ingredient->id]) {
@@ -132,6 +134,7 @@ final class Checkout
                     'quantity' => $item['quantity'],
                     'uses_recipe' => $product->recipeIngredients->isNotEmpty(),
                     'unit_price' => Money::decimal($item['unit_cents']),
+                    'cost_at_sale' => $this->costAtSale($product, $ingredients, $item['quantity']),
                     'subtotal' => Money::decimal($item['unit_cents'] * $item['quantity']),
                 ]);
                 if ($product->recipeIngredients->isEmpty()) {
@@ -155,6 +158,35 @@ final class Checkout
 
             return $sale;
         }, 3);
+    }
+
+    /** @param Collection<int, Product> $ingredients */
+    private function costAtSale(Product $product, Collection $ingredients, int $quantity): ?string
+    {
+        if ($product->recipeIngredients->isEmpty()) {
+            $cost = Money::cents($product->cost_price);
+
+            return $cost > 0 ? Money::decimal($cost * $quantity) : null;
+        }
+
+        $cost = BigDecimal::zero();
+
+        foreach ($product->recipeIngredients as $line) {
+            $ingredient = $ingredients->get($line->ingredient_id);
+            $unitCost = $ingredient?->ingredient_cost;
+
+            if ($unitCost === null && $ingredient && Money::cents($ingredient->cost_price) > 0) {
+                $unitCost = $ingredient->cost_price;
+            }
+
+            if ($unitCost === null) {
+                return null;
+            }
+
+            $cost = $cost->plus(BigDecimal::of((string) $unitCost)->multipliedBy($line->quantity));
+        }
+
+        return (string) $cost->multipliedBy($quantity)->toScale(2, RoundingMode::HalfUp);
     }
 
     public function reverse(Sale $sale, User $user, string $status, string $reason): void

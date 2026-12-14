@@ -17,6 +17,7 @@ class Product extends Model
         'description',
         'image_key',
         'cost_price',
+        'ingredient_cost',
         'selling_price',
         'stock_quantity',
         'minimum_stock',
@@ -40,6 +41,7 @@ class Product extends Model
     {
         return [
             'cost_price' => 'decimal:2',
+            'ingredient_cost' => 'decimal:6',
             'selling_price' => 'decimal:2',
             'stock_quantity' => 'integer',
             'minimum_stock' => 'integer',

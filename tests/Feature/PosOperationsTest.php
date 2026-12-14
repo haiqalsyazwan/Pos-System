@@ -452,6 +452,85 @@ test('only an authorized operator can discount an order and tax is calculated af
     expect($sale->total_amount)->toBe('3.71');
 });
 
+test('product sales rank net units and report original costs, discounts, reversals, and unknown historical margins', function () {
+    $this->product->update(['cost_price' => '1.25']);
+    $category = $this->product->category_id;
+    $rice = Product::query()->create([
+        'category_id' => $category, 'sku' => 'RICE-PROFIT', 'name' => 'Rice', 'ingredient_unit' => 'g',
+        'cost_price' => '0.01', 'ingredient_cost' => '0.005500', 'stock_quantity' => 1000, 'selling_price' => '0.00',
+    ]);
+    $meal = Product::query()->create([
+        'category_id' => $category, 'sku' => 'NASI-PROFIT', 'name' => 'Nasi lemak', 'selling_price' => '6.00',
+    ]);
+    $meal->recipeIngredients()->create(['ingredient_id' => $rice->id, 'quantity' => 150]);
+
+    $this->actingAs($this->admin)->post('/shifts', ['register_id' => $this->register->id, 'opening_cash' => '0.00'])
+        ->assertSessionHasNoErrors();
+    $shift = CashierShift::query()->sole();
+    $order = ['shift_id' => $shift->id, 'payment_method' => 'card'];
+    $mealLine = ['product_id' => $meal->id, 'quantity' => 2, 'unit_cents' => 600];
+    $regularLine = ['product_id' => $this->product->id, 'quantity' => 1, 'unit_cents' => 450];
+    $key = (string) Str::uuid();
+    $this->post('/checkout', [
+        ...$order, 'checkout_key' => $key, 'items' => [$mealLine, $regularLine],
+        'discount_cents' => 100, 'total_cents' => 1643,
+    ])->assertSessionHasNoErrors();
+    $original = Sale::query()->where('checkout_key', $key)->sole();
+    expect($original->items()->where('product_id', $meal->id)->sole()->cost_at_sale)->toBe('1.65');
+    $this->get("/sales/{$original->id}")->assertInertia(fn (Assert $page) => $page->missing('sale.items.0.cost_at_sale'));
+
+    $reversalKey = (string) Str::uuid();
+    $this->post('/checkout', [
+        ...$order, 'checkout_key' => $reversalKey, 'items' => [[...$mealLine, 'quantity' => 1], $regularLine],
+        'total_cents' => 1113,
+    ])->assertSessionHasNoErrors();
+    $reversed = Sale::query()->where('checkout_key', $reversalKey)->sole();
+    $this->post("/sales/{$reversed->id}/refund", ['reason' => 'Refunded after preparation'])->assertSessionHasNoErrors();
+
+    $rice->update(['ingredient_cost' => '0.020000']);
+    $meal->recipeIngredients()->update(['quantity' => 300]);
+    $this->product->update(['cost_price' => '4.00']);
+
+    $legacy = Product::query()->create([
+        'category_id' => $category, 'sku' => 'LEGACY-SALE', 'name' => 'Legacy pastry',
+        'selling_price' => '2.00', 'cost_price' => '1.00',
+    ]);
+    $oldSale = Sale::query()->create(['invoice_number' => 'LEGACY-PROFIT', 'user_id' => $this->admin->id, 'status' => 'completed']);
+    $oldSale->forceFill(['created_at' => today()->subDay()->addHours(9)])->save();
+    $oldSale->items()->create([
+        'product_id' => $legacy->id, 'quantity' => 4, 'unit_price' => '2.00', 'subtotal' => '8.00',
+    ]);
+
+    $today = today()->toDateString();
+    $range = "?from={$today}&to={$today}";
+    $this->actingAs($this->manager)->get("/reports/products{$range}")->assertInertia(fn (Assert $page) => $page
+        ->component('pos/product-sales')
+        ->has('products.data', 2)
+        ->where('products.data.0.name', 'Nasi lemak')
+        ->where('products.data.0.units', 2)
+        ->where('products.data.0.reversed_units', 1)
+        ->where('products.data.0.revenue_cents', 1128)
+        ->where('products.data.0.cost_cents', 248)
+        ->where('products.data.0.profit_cents', 880)
+        ->where('products.data.1.units', 1)
+        ->where('products.data.1.revenue_cents', 422)
+        ->where('products.data.1.cost_cents', 125)
+        ->where('products.data.1.profit_cents', 297));
+
+    $yesterday = today()->subDay()->toDateString();
+    $this->get("/reports/products?from={$yesterday}&to={$yesterday}")->assertInertia(fn (Assert $page) => $page
+        ->has('products.data', 1)
+        ->where('products.data.0.units', 4)
+        ->where('products.data.0.revenue_cents', 800)
+        ->where('products.data.0.cost_cents', null)
+        ->where('products.data.0.profit_cents', null));
+    $export = $this->get("/reports/products/export{$range}")->assertOk()->assertDownload();
+    expect($export->streamedContent())->toContain('NASI-PROFIT,2,1,11.28,2.48,8.80');
+
+    $this->actingAs($this->cashier)->get('/reports/products')->assertForbidden();
+    $this->get('/reports/products/export')->assertForbidden();
+});
+
 test('records linked to purchase history cannot be deleted', function () {
     $supplier = Supplier::query()->create(['name' => 'Supplier']);
     $this->actingAs($this->admin)->post('/purchases', [

@@ -15,9 +15,12 @@ class SaleItem extends Model
         'quantity',
         'uses_recipe',
         'unit_price',
+        'cost_at_sale',
         'discount_amount',
         'subtotal',
     ];
+
+    protected $hidden = ['cost_at_sale'];
 
     protected function casts(): array
     {
@@ -25,6 +28,7 @@ class SaleItem extends Model
             'quantity' => 'integer',
             'uses_recipe' => 'boolean',
             'unit_price' => 'decimal:2',
+            'cost_at_sale' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'subtotal' => 'decimal:2',
         ];

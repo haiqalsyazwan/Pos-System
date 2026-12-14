@@ -1325,11 +1325,10 @@ button.pos-customer-trigger:hover {
     min-height: 100dvh;
     background: var(--pos-ground);
 }
-.pos-auth {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(335px, 0.88fr);
-}
 .pos-auth-panel {
+    min-height: 100dvh;
+    max-width: 1200px;
+    margin-inline: auto;
     padding: 27px clamp(19px, 5vw, 68px);
     display: flex;
     flex-direction: column;
@@ -1350,19 +1349,6 @@ button.pos-customer-trigger:hover {
     margin: 0 0 18px;
     color: var(--pos-muted);
 }
-.pos-auth-visual {
-    position: relative;
-    min-height: 400px;
-    overflow: hidden;
-    background: #231e17;
-}
-.pos-auth-visual img {
-    width: 100%;
-    height: 100%;
-    position: absolute;
-    object-fit: cover;
-    object-position: 45% 52%;
-}
 .pos-landing-inner {
     max-width: 1200px;
     margin-inline: auto;
@@ -1376,10 +1362,8 @@ button.pos-customer-trigger:hover {
 }
 .pos-landing-hero {
     display: grid;
-    grid-template-columns: 1fr 1fr;
     align-items: center;
     min-height: 70vh;
-    gap: 30px;
 }
 .pos-landing-hero h1 {
     font-size: clamp(43px, 7vw, 90px);
@@ -1393,10 +1377,6 @@ button.pos-customer-trigger:hover {
     color: var(--pos-muted);
     font-size: 16px;
     margin: 0 0 18px;
-}
-.pos-landing-hero .pos-product-image {
-    border-radius: 16px;
-    aspect-ratio: 1.05;
 }
 
 @media (max-width: 1430px) {
@@ -1500,19 +1480,9 @@ button.pos-customer-trigger:hover {
     .pos-dashboard-grid {
         grid-template-columns: 1fr;
     }
-    .pos-auth,
     .pos-landing-hero {
-        grid-template-columns: 1fr;
-    }
-    .pos-auth-visual {
-        display: none;
-    }
-    .pos-auth-panel {
-        min-height: 100dvh;
-    }
-    .pos-landing-hero {
-        gap: 20px;
-        align-content: start;
+        min-height: auto;
+        padding-top: clamp(24px, 12vw, 96px);
     }
     .pos-landing-hero > div {
         padding-top: 15px;

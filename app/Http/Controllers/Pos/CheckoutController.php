@@ -29,7 +29,7 @@ class CheckoutController extends Controller
                 ->whereNull('ingredient_unit')->with('recipeIngredients.ingredient:id,stock_quantity,is_active')
                 ->whereHas('category', fn ($query) => $query->where('is_active', true))
                 ->orderBy('id')
-                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key', 'image_path'])
+                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_path'])
                 ->map(function (Product $product): Product {
                     $product->stock_quantity = $product->availableToSell();
 

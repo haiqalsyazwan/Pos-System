@@ -1,6 +1,6 @@
 import { Head, Link } from '@inertiajs/react';
 import { ArrowRight } from 'lucide-react';
-import { Brand, ProductImage, usePos } from '@/components/pos/ui';
+import { Brand, usePos } from '@/components/pos/ui';
 
 export default function Welcome() {
     const { auth, can } = usePos();
@@ -41,7 +41,6 @@ export default function Welcome() {
                                 <ArrowRight size={17} />
                             </Link>
                         </div>
-                        <ProductImage image="flat-white" />
                     </main>
                 </div>
             </div>

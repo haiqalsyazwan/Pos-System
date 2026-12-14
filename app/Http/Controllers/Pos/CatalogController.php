@@ -49,7 +49,7 @@ class CatalogController extends Controller
             $query->with('category:id,name')->withExists('recipeIngredients');
 
             if (Gate::denies('edit products') && Gate::denies('view inventory')) {
-                $query->select(['id', 'category_id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'image_key', 'image_path', 'is_active'])
+                $query->select(['id', 'category_id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'image_path', 'is_active'])
                     ->where('is_active', true)->whereNull('ingredient_unit');
             }
         }

@@ -54,7 +54,6 @@ class ProductImages
 
                 if ($newPath !== null || $removeImage) {
                     $product->image_path = $newPath;
-                    $product->image_key = null;
                 }
 
                 $product->save();

@@ -12,7 +12,7 @@ cp .env.example .env
 php artisan key:generate
 touch database/database.sqlite
 php artisan migrate
-php artisan db:seed --class=RolePermissionSeeder
+php artisan db:seed
 npm ci
 npm run build
 php artisan serve
@@ -46,23 +46,11 @@ Cash checkout calculates change. A card or transfer entry records a payment alre
 
 In **Reports → Product sales & profit**, choose a date range to see units sold, net sales before tax, product cost, and gross profit by product. Checkout saves the ingredient or unit cost for each sale, so editing a recipe or cost affects future sales only. Set a fractional recipe cost per gram, millilitre, or piece on the ingredient when needed. Older sales appear in sales totals with unavailable costs. Refunds apply to the original sale date, and ingredients used in refunded meals remain a cost.
 
-### Demo data
+### Café menu
 
-For a disposable local database, set `POS_DEMO=true`, then run:
+The default seeder creates roles and a café menu with 30 products across six categories. The starter prices are in MYR. Review them before taking payments, then add product photos, costs, and stock using your actual store data. Create your own register and staff accounts. The seeder creates no sales or other transaction history.
 
-```bash
-php artisan db:seed --class=DemoPosSeeder
-```
-
-| Role    | Email               | Password     |
-| ------- | ------------------- | ------------ |
-| Admin   | `admin@gmail.com`   | `admin123`   |
-| Manager | `manager@gmail.com` | `manager123` |
-| Cashier | `cashier@gmail.com` | `cashier123` |
-
-The demo also includes an eight-item café catalog and an open register shift under `demo@counterline.test`. Its default password is `CounterlineDemo2026!`. Set `POS_DEMO_PASSWORD` to a value of at least 12 characters before seeding to override that account’s default. Reseeding preserves existing accounts’ passwords and roles.
-
-The sample history includes six customers, 21 sales over the last seven days with cash, card, and transfer payments, seven reconciled shifts, and two purchase orders (one received and one pending). Sales and received purchases also populate the stock movement ledger. Rerunning the seeder preserves the existing sample history.
+On an existing database, run `php artisan db:seed --class=CafeCatalogSeeder` to add the menu without changing existing products. If your database contains old sample records and you want an empty sales history, point `DB_DATABASE` to a new SQLite file and run `php artisan migrate --seed`. The original file remains available.
 
 ### Verification
 

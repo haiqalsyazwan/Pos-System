@@ -23,9 +23,6 @@ export default function AuthLayout({
                     {children}
                 </main>
             </div>
-            <div className="pos-auth-visual">
-                <img src="/images/flat-white.webp" alt="" />
-            </div>
         </div>
     );
 }

@@ -384,7 +384,6 @@ export default function Checkout({
                                     >
                                         <div className="pos-card-visual">
                                             <ProductImage
-                                                image={product.image_key}
                                                 url={product.image_url}
                                             />
                                             {!product.stock_quantity && (
@@ -489,10 +488,7 @@ export default function Checkout({
                             <ul className="pos-order-lines">
                                 {lines.map(({ product, unit, quantity }) => (
                                     <li key={product.id}>
-                                        <ProductImage
-                                            image={product.image_key}
-                                            url={product.image_url}
-                                        />
+                                        <ProductImage url={product.image_url} />
                                         <div className="pos-order-line-detail">
                                             <strong>{product.name}</strong>
                                             <span>{display(unit)} each</span>

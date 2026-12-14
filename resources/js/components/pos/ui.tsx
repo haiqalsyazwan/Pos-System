@@ -285,44 +285,22 @@ export function FormErrors({
     );
 }
 
-const images = new Set([
-    'flat-white',
-    'oat-latte',
-    'croissant',
-    'matcha',
-    'cold-brew',
-    'cookie',
-    'granola',
-    'toast',
-]);
-
 export function ProductImage({
-    image,
     url,
     className = '',
 }: {
-    image: string | null;
     url?: string | null;
     className?: string;
 }) {
     const [failedUrl, setFailedUrl] = useState<string | null>(null);
-    const uploaded = url && failedUrl !== url ? url : null;
-    const source =
-        uploaded ||
-        (image && images.has(image) ? `/images/${image}.webp` : null);
+    const source = url && failedUrl !== url ? url : null;
 
     return (
         <span className={`pos-product-image ${className}`}>
             {source ? (
-                <img
-                    src={source}
-                    alt=""
-                    onError={
-                        uploaded ? () => setFailedUrl(uploaded) : undefined
-                    }
-                />
+                <img src={source} alt="" onError={() => setFailedUrl(source)} />
             ) : (
-                <Package size={28} strokeWidth={1.25} />
+                <Package size={28} strokeWidth={1.25} aria-hidden="true" />
             )}
         </span>
     );

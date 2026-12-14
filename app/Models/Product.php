@@ -15,7 +15,6 @@ class Product extends Model
         'barcode',
         'name',
         'description',
-        'image_key',
         'cost_price',
         'ingredient_cost',
         'selling_price',
@@ -25,7 +24,7 @@ class Product extends Model
         'is_active',
     ];
 
-    protected $hidden = ['image_path'];
+    protected $hidden = ['image_path', 'image_key'];
 
     protected $appends = ['image_url'];
 

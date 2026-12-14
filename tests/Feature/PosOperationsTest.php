@@ -71,7 +71,7 @@ test('product pictures can be uploaded, displayed in checkout, replaced, and rem
     ])->assertSessionHasErrors('image');
     Storage::disk('local')->assertExists($replacementPath);
 
-    $rejectedUpload = new UploadedFile(public_path('images/cookie.webp'), 'large.webp', 'image/webp', UPLOAD_ERR_INI_SIZE, true);
+    $rejectedUpload = new UploadedFile(base_path('tests/Fixtures/product-picture.webp'), 'large.webp', 'image/webp', UPLOAD_ERR_INI_SIZE, true);
     $this->post("/catalog/products/{$product->id}", [
         ...$data, '_method' => 'PUT', 'image' => $rejectedUpload,
     ])->assertSessionHasErrors([
@@ -98,7 +98,7 @@ test('product pictures submitted as JSON are validated and stored without PHP fi
     Storage::disk('local')->assertDirectoryEmpty('product-images');
 
     $this->postJson('/catalog/products', [
-        ...$data, 'image_data' => base64_encode(file_get_contents(public_path('images/cookie.webp'))),
+        ...$data, 'image_data' => base64_encode(file_get_contents(base_path('tests/Fixtures/product-picture.webp'))),
     ])->assertRedirect('/catalog/products');
 
     $product = Product::query()->where('sku', 'FOOD-JSON')->sole();
@@ -106,7 +106,7 @@ test('product pictures submitted as JSON are validated and stored without PHP fi
     $this->get($product->image_url)->assertOk()->assertHeader('Content-Type', 'image/webp');
 
     $this->putJson("/catalog/products/{$product->id}", [
-        ...$data, 'image_data' => base64_encode(file_get_contents(public_path('images/croissant.webp'))),
+        ...$data, 'image_data' => base64_encode(file_get_contents(base_path('tests/Fixtures/product-picture-replacement.webp'))),
     ])->assertRedirect();
 
     Storage::disk('local')->assertMissing($product->image_path)->assertExists($product->fresh()->image_path);
@@ -117,7 +117,7 @@ test('product form saves fields and pictures on create and method-spoofed update
     $data = [
         'name' => 'Nasi Lemak', 'sku' => 'NASI-001', 'category_id' => (string) $this->product->category_id,
         'is_active' => '1', 'cost_price' => '3.00', 'selling_price' => '5.00', 'minimum_stock' => '10',
-        'image_data' => base64_encode(file_get_contents(public_path('images/cookie.webp'))),
+        'image_data' => base64_encode(file_get_contents(base_path('tests/Fixtures/product-picture.webp'))),
     ];
 
     $this->actingAs($this->manager)->post('/catalog/products', $data)
@@ -127,7 +127,7 @@ test('product form saves fields and pictures on create and method-spoofed update
 
     $this->from('/catalog/products')->post("/catalog/products/{$product->id}", [
         ...$data, '_method' => 'PUT', 'selling_price' => '6.00',
-        'image_data' => base64_encode(file_get_contents(public_path('images/croissant.webp'))),
+        'image_data' => base64_encode(file_get_contents(base_path('tests/Fixtures/product-picture-replacement.webp'))),
     ])->assertSessionHasNoErrors()->assertRedirect('/catalog/products');
 
     $updated = $product->fresh();

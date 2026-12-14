@@ -15,7 +15,6 @@ export type PageData<T> = {
 export type Product = Choice & {
     sku: string;
     barcode: string | null;
-    image_key: string | null;
     image_url: string | null;
     category_id: number;
     selling_price: Amount;

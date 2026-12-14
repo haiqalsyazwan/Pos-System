@@ -185,8 +185,6 @@ function Editor({
     const [pictureError, setPictureError] = useState<string | null>(null);
     const [pictureResized, setPictureResized] = useState(false);
     const hasPicture = typeof form.data.image_data === 'string';
-    const existingImage =
-        typeof selected?.image_key === 'string' ? selected.image_key : null;
     const existingUrl =
         typeof selected?.image_url === 'string' ? selected.image_url : null;
 
@@ -426,9 +424,6 @@ function Editor({
                 {resource === 'products' && (
                     <div className="pos-photo-field">
                         <ProductImage
-                            image={
-                                form.data.remove_image ? null : existingImage
-                            }
                             url={
                                 hasPicture
                                     ? previewUrl
@@ -481,8 +476,7 @@ function Editor({
                                 </button>
                             )}
                             {(hasPicture ||
-                                (!form.data.remove_image &&
-                                    (existingImage || existingUrl))) && (
+                                (!form.data.remove_image && existingUrl)) && (
                                 <button
                                     type="button"
                                     className="pos-text-link"
@@ -499,9 +493,7 @@ function Editor({
                                         form.setData({
                                             ...form.data,
                                             image_data: null,
-                                            remove_image: Boolean(
-                                                existingImage || existingUrl,
-                                            ),
+                                            remove_image: Boolean(existingUrl),
                                         });
                                     }}
                                 >
@@ -624,12 +616,6 @@ export default function Catalog(props: Props) {
                                                         typeof row.image_url ===
                                                         'string'
                                                             ? row.image_url
-                                                            : null
-                                                    }
-                                                    image={
-                                                        typeof row.image_key ===
-                                                        'string'
-                                                            ? row.image_key
                                                             : null
                                                     }
                                                 />

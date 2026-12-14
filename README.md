@@ -40,6 +40,8 @@ Sign in and use **Staff** to create employee accounts. Create categories, produc
 
 On a purchase order, select **Receive delivery** and enter the quantities that arrived. Only those quantities are added to inventory. The order stays open until all items are received. Once the first delivery is recorded, the order lines are locked to preserve the delivery history. Use **Suppliers → Order history** to review a supplier's past orders and outstanding quantities.
 
+For prepared food, create each ingredient from **Products → Add product** and choose grams, millilitres, or pieces as its stock unit. Receive ingredient purchases or add starting stock in **Inventory**. Open **Recipe** on the sellable product and enter ingredient amounts per serving. Checkout deducts those amounts and blocks sales when ingredients run short. Use **Inventory → Record waste** to deduct discarded stock with a reason. Refunds and cancellations leave ingredients used for prepared items deducted.
+
 Cash checkout calculates change. A card or transfer entry records a payment already completed on an external terminal or banking app. A refund or cancellation records a full reversal and returns the items to inventory. Complete any external refund through the original payment provider.
 
 ### Demo data

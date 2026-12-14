@@ -46,11 +46,11 @@ class CatalogController extends Controller
         }
 
         if ($resource === 'products') {
-            $query->with('category:id,name');
+            $query->with('category:id,name')->withExists('recipeIngredients');
 
             if (Gate::denies('edit products') && Gate::denies('view inventory')) {
                 $query->select(['id', 'category_id', 'name', 'sku', 'barcode', 'selling_price', 'stock_quantity', 'image_key', 'image_path', 'is_active'])
-                    ->where('is_active', true);
+                    ->where('is_active', true)->whereNull('ingredient_unit');
             }
         }
 
@@ -180,6 +180,7 @@ class CatalogController extends Controller
             'products' => [
                 'category_id' => ['required', 'integer', 'exists:categories,id'],
                 'supplier_id' => ['nullable', 'integer', 'exists:suppliers,id'],
+                'ingredient_unit' => [$model->exists ? 'prohibited' : 'nullable', Rule::in(['g', 'ml', 'pc'])],
                 'sku' => ['required', 'string', 'max:80', $unique('sku')],
                 'barcode' => ['nullable', 'string', 'max:80', $unique('barcode')],
                 'cost_price' => $amount,

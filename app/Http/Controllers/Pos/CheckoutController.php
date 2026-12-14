@@ -26,9 +26,15 @@ class CheckoutController extends Controller
 
         return Inertia::render('pos/checkout', [
             'products' => fn () => Product::query()->where('is_active', true)
+                ->whereNull('ingredient_unit')->with('recipeIngredients.ingredient:id,stock_quantity,is_active')
                 ->whereHas('category', fn ($query) => $query->where('is_active', true))
                 ->orderBy('id')
-                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key', 'image_path']),
+                ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'category_id', 'stock_quantity', 'image_key', 'image_path'])
+                ->map(function (Product $product): Product {
+                    $product->stock_quantity = $product->availableToSell();
+
+                    return $product->unsetRelation('recipeIngredients');
+                }),
             'categories' => fn () => Category::query()->where('is_active', true)->orderBy('id')->get(['id', 'name']),
             'shift' => fn () => CashierShift::query()->with('register:id,name')->where('user_id', $user->id)
                 ->where('status', 'open')->first(),
@@ -98,6 +104,6 @@ class CheckoutController extends Controller
         $status = $action === 'refund' ? 'refunded' : 'cancelled';
         $checkout->reverse($sale, $user, $status, $data['reason']);
 
-        return to_route('pos.sales.show', $sale)->with('notice', "Sale {$status} and stock returned.");
+        return to_route('pos.sales.show', $sale)->with('notice', "Sale {$status}.");
     }
 }

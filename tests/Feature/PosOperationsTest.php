@@ -326,6 +326,87 @@ test('partial deliveries track outstanding quantities and are recorded once in s
         ->and($purchase->receipts()->count())->toBe(3);
 });
 
+test('recipe checkout deducts shared ingredients atomically and records waste without restocking prepared food on refund', function () {
+    $manager = $this->actingAs($this->manager);
+    $sku = 'RICE-RAW';
+    $manager->post('/catalog/products', [
+        'name' => 'Rice', 'sku' => $sku, 'category_id' => $this->product->category_id,
+        'is_active' => true, 'ingredient_unit' => 'g', 'cost_price' => '0.01', 'selling_price' => '0.00', 'minimum_stock' => 100,
+    ])->assertSessionHasNoErrors();
+    $rice = Product::query()->where('sku', $sku)->sole();
+    $eggs = Product::query()->create([
+        'category_id' => $this->product->category_id, 'sku' => 'EGG-RAW', 'name' => 'Eggs',
+        'ingredient_unit' => 'pc', 'stock_quantity' => 6, 'selling_price' => '0.00',
+    ]);
+    $meal = Product::query()->create([
+        'category_id' => $this->product->category_id, 'sku' => 'NASI-01', 'name' => 'Nasi lemak',
+        'selling_price' => '5.00',
+    ]);
+    $secondMeal = Product::query()->create([
+        'category_id' => $this->product->category_id, 'sku' => 'RICE-BOWL', 'name' => 'Rice bowl',
+        'selling_price' => '6.00',
+    ]);
+
+    $supplier = Supplier::query()->create(['name' => 'Rice supplier']);
+    $this->post('/purchases', [
+        'supplier_id' => $supplier->id, 'purchase_date' => today()->toDateString(),
+        'items' => [['product_id' => $rice->id, 'quantity' => 500, 'unit_cost' => '0.01']],
+    ])->assertSessionHasNoErrors();
+    $purchase = Purchase::query()->sole();
+    $this->post("/purchases/{$purchase->id}/receive")->assertSessionHasNoErrors();
+    $this->post("/inventory/{$rice->id}/waste", ['quantity' => 50, 'reason' => 'Damaged bag'])->assertSessionHasNoErrors();
+    $this->post("/inventory/{$rice->id}/waste", ['quantity' => 451, 'reason' => 'Exceeds stock'])->assertSessionHasErrors('stock');
+
+    $recipe = "/catalog/products/{$meal->id}/recipe";
+    $lines = ['ingredients' => [
+        ['ingredient_id' => $rice->id, 'quantity' => 150],
+        ['ingredient_id' => $eggs->id, 'quantity' => 1],
+    ]];
+    $this->put($recipe, ['ingredients' => [['ingredient_id' => $secondMeal->id, 'quantity' => 1]]])->assertSessionHasErrors('ingredients.0.ingredient_id');
+    $this->put($recipe, $lines)->assertSessionHasNoErrors();
+    $this->put("/catalog/products/{$secondMeal->id}/recipe", [
+        'ingredients' => [['ingredient_id' => $rice->id, 'quantity' => 100]],
+    ])->assertSessionHasNoErrors();
+
+    $this->actingAs($this->cashier)->put($recipe, $lines)->assertForbidden();
+    $this->post("/inventory/{$rice->id}/waste", ['quantity' => 1, 'reason' => 'Test'])->assertForbidden();
+    $this->post('/shifts', ['register_id' => $this->register->id, 'opening_cash' => '0.00'])->assertSessionHasNoErrors();
+    $shift = CashierShift::query()->sole();
+    $this->get('/checkout')->assertInertia(fn (Assert $page) => $page
+        ->has('products', 3)
+        ->where('products.1.name', 'Nasi lemak')
+        ->where('products.1.stock_quantity', 3)
+        ->missing('products.1.recipe_ingredients'));
+
+    $order = [
+        'checkout_key' => (string) Str::uuid(), 'shift_id' => $shift->id, 'payment_method' => 'card', 'total_cents' => 2332,
+        'items' => [
+            ['product_id' => $meal->id, 'quantity' => 2, 'unit_cents' => 500],
+            ['product_id' => $secondMeal->id, 'quantity' => 2, 'unit_cents' => 600],
+        ],
+    ];
+    $this->post('/checkout', $order)->assertSessionHasErrors('items');
+    expect(Sale::query()->count())->toBe(0)
+        ->and($rice->fresh()->stock_quantity)->toBe(450);
+    $order['items'][1]['quantity'] = 1;
+    $order['total_cents'] = 1696;
+    $this->post('/checkout', $order)->assertSessionHasNoErrors();
+    $sale = Sale::query()->sole();
+    $this->post('/checkout', $order)->assertRedirect("/sales/{$sale->id}");
+
+    expect($rice->fresh()->stock_quantity)->toBe(50)
+        ->and($eggs->fresh()->stock_quantity)->toBe(4)
+        ->and($meal->fresh()->stock_quantity)->toBe(0)
+        ->and(InventoryMovement::query()->where('type', 'ingredient usage')->count())->toBe(2)
+        ->and(InventoryMovement::query()->where('type', 'waste')->sole()->notes)->toBe('Damaged bag');
+
+    $this->actingAs($this->admin)->put($recipe, ['ingredients' => []])->assertSessionHasNoErrors();
+    $this->post("/sales/{$sale->id}/refund", ['reason' => 'Order refunded'])->assertSessionHasNoErrors();
+    expect($rice->fresh()->stock_quantity)->toBe(50)
+        ->and($eggs->fresh()->stock_quantity)->toBe(4)
+        ->and($meal->fresh()->stock_quantity)->toBe(0);
+});
+
 test('staff administration cannot assign a custom role with privileges the operator does not have', function () {
     $custom = Role::create(['name' => 'Onboarding', 'guard_name' => 'web']);
     $custom->givePermissionTo(['view users', 'create users', 'edit users']);

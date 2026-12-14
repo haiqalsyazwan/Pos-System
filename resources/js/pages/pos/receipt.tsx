@@ -207,7 +207,7 @@ export default function ReceiptPage({
                     action={`/sales/${sale.id}/${action}`}
                     close={() => setAction(null)}
                     title={`${titleCase(action)} this sale?`}
-                    description="This restores stock and records the full payment reversal. Return the customer's funds using the original payment method."
+                    description="This records a full payment reversal. Stock is restored for regular products. Ingredients used for prepared items stay deducted. Return the customer’s funds using the original payment method."
                     button={`${titleCase(action)} sale`}
                     reason
                     danger

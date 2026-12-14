@@ -32,6 +32,8 @@ type RecordData = {
     name: string;
     is_active: boolean;
     category?: Choice;
+    ingredient_unit?: string | null;
+    recipe_ingredients_exists?: boolean;
     [key: string]: unknown;
 };
 type Field = {
@@ -160,6 +162,9 @@ function Editor({
     );
     const form = useForm<Record<string, string | boolean | null>>({
         ...defaults,
+        ...(resource === 'products' && !selected
+            ? { ingredient_unit: '' }
+            : {}),
         is_active: selected?.is_active ?? true,
         ...(resource === 'products'
             ? { image_data: null, remove_image: false }
@@ -349,6 +354,37 @@ function Editor({
                         </label>
                     ))}
                 </div>
+                {resource === 'products' && !selected && (
+                    <label>
+                        Stock unit
+                        <select
+                            value={fieldValue('ingredient_unit')}
+                            onChange={(event) =>
+                                form.setData(
+                                    'ingredient_unit',
+                                    event.target.value,
+                                )
+                            }
+                        >
+                            <option value="">Sellable product</option>
+                            <option value="g">Ingredient · grams (g)</option>
+                            <option value="ml">
+                                Ingredient · millilitres (ml)
+                            </option>
+                            <option value="pc">Ingredient · pieces (pc)</option>
+                        </select>
+                        <small>
+                            Ingredients are only used in recipes and inventory.
+                            Recipe quantities, purchases, and adjustments use
+                            this unit.
+                        </small>
+                    </label>
+                )}
+                {resource === 'products' && selected?.ingredient_unit && (
+                    <p className="pos-muted">
+                        Ingredient stock unit: {selected.ingredient_unit}
+                    </p>
+                )}
                 {resource === 'products' && (
                     <div className="pos-photo-field">
                         <ProductImage
@@ -581,12 +617,27 @@ export default function Catalog(props: Props) {
                                         <>
                                             <td>{row.category?.name ?? '—'}</td>
                                             <td>
-                                                {format(
-                                                    field(row, 'selling_price'),
-                                                )}
+                                                {row.ingredient_unit
+                                                    ? 'Ingredient'
+                                                    : format(
+                                                          field(
+                                                              row,
+                                                              'selling_price',
+                                                          ),
+                                                      )}
                                             </td>
                                             <td>
-                                                {field(row, 'stock_quantity')}
+                                                {row.recipe_ingredients_exists
+                                                    ? 'Recipe'
+                                                    : [
+                                                          field(
+                                                              row,
+                                                              'stock_quantity',
+                                                          ),
+                                                          row.ingredient_unit,
+                                                      ]
+                                                          .filter(Boolean)
+                                                          .join(' ')}
                                             </td>
                                         </>
                                     ) : resource === 'customers' ? (
@@ -630,6 +681,18 @@ export default function Catalog(props: Props) {
                                                         aria-label={`Purchase history for ${row.name}`}
                                                     >
                                                         Order history
+                                                    </Link>
+                                                )}
+                                            {isProduct &&
+                                                !row.ingredient_unit &&
+                                                can('edit products') &&
+                                                can('view inventory') && (
+                                                    <Link
+                                                        href={`/catalog/products/${row.id}/recipe`}
+                                                        className="pos-text-link"
+                                                        aria-label={`Recipe for ${row.name}`}
+                                                    >
+                                                        Recipe
                                                     </Link>
                                                 )}
                                             {can(`edit ${resource}`) && (

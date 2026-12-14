@@ -5,6 +5,7 @@ use App\Http\Controllers\Pos\CheckoutController;
 use App\Http\Controllers\Pos\CheckoutCustomerController;
 use App\Http\Controllers\Pos\OperationsController;
 use App\Http\Controllers\Pos\PurchaseController;
+use App\Http\Controllers\Pos\RecipeController;
 use App\Http\Controllers\Pos\ShiftController;
 use App\Http\Controllers\Pos\StaffController;
 use Illuminate\Support\Facades\Route;
@@ -35,8 +36,15 @@ Route::middleware(['auth', 'verified'])->group(function (): void {
         Route::post('shifts', [ShiftController::class, 'store'])->name('shifts.store');
         Route::post('shifts/{shift}/close', [ShiftController::class, 'close'])->name('shifts.close');
 
+        Route::get('catalog/products/{product}/recipe', [RecipeController::class, 'edit'])
+            ->middleware(['can:edit products', 'can:view inventory'])->name('products.recipe');
+        Route::put('catalog/products/{product}/recipe', [RecipeController::class, 'update'])
+            ->middleware(['can:edit products', 'can:view inventory'])->name('products.recipe.update');
+
         Route::get('inventory', [OperationsController::class, 'inventory'])->middleware('can:view inventory')->name('inventory');
         Route::post('inventory/{product}/adjust', [OperationsController::class, 'adjust'])->middleware('can:adjust inventory')->name('inventory.adjust');
+        Route::post('inventory/{product}/waste', [OperationsController::class, 'adjust'])->defaults('adjustment', 'waste')
+            ->middleware('can:adjust inventory')->name('inventory.waste');
 
         Route::get('purchases', [PurchaseController::class, 'index'])->middleware('can:view purchases')->name('purchases');
         Route::get('purchases/create', [PurchaseController::class, 'create'])->middleware('can:create purchases')->name('purchases.create');

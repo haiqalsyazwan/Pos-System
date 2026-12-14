@@ -53,13 +53,15 @@ final class Checkout
 
             $products = Product::query()->whereIn('id', array_column($data['items'], 'product_id'))
                 ->whereHas('category', fn ($query) => $query->where('is_active', true))
-                ->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+                ->with('recipeIngredients')->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            $requirements = [];
             $subtotal = 0;
 
             foreach ($data['items'] as $item) {
                 $product = $products->get($item['product_id']);
 
-                if (! $product || ! $product->is_active || $product->stock_quantity < $item['quantity']) {
+                if (! $product || ! $product->is_active || $product->ingredient_unit !== null ||
+                    ($product->recipeIngredients->isEmpty() && $product->stock_quantity < $item['quantity'])) {
                     $name = $product->name ?? 'A product';
                     throw ValidationException::withMessages(['items' => "{$name} no longer has enough stock. Update the basket and try again."]);
                 }
@@ -70,7 +72,20 @@ final class Checkout
                     throw ValidationException::withMessages(['items' => "The price of {$product->name} changed. Update the basket and try again."]);
                 }
 
+                foreach ($product->recipeIngredients as $line) {
+                    $requirements[$line->ingredient_id] = ($requirements[$line->ingredient_id] ?? 0)
+                        + $line->quantity * $item['quantity'];
+                }
+
                 $subtotal += $unit * $item['quantity'];
+            }
+
+            $ingredients = Product::query()->whereKey(array_keys($requirements))->orderBy('id')->lockForUpdate()->get();
+
+            foreach ($ingredients as $ingredient) {
+                if (! $ingredient->is_active || $ingredient->stock_quantity < $requirements[$ingredient->id]) {
+                    throw ValidationException::withMessages(['items' => "Not enough {$ingredient->name} for this order. Update the basket and try again."]);
+                }
             }
 
             $discount = $data['discount_cents'];
@@ -115,10 +130,17 @@ final class Checkout
                     'product_name' => $product->name,
                     'product_sku' => $product->sku,
                     'quantity' => $item['quantity'],
+                    'uses_recipe' => $product->recipeIngredients->isNotEmpty(),
                     'unit_price' => Money::decimal($item['unit_cents']),
                     'subtotal' => Money::decimal($item['unit_cents'] * $item['quantity']),
                 ]);
-                $this->stock->move($product, -$item['quantity'], $user->id, 'sale', $sale);
+                if ($product->recipeIngredients->isEmpty()) {
+                    $this->stock->move($product, -$item['quantity'], $user->id, 'sale', $sale);
+                }
+            }
+
+            foreach ($ingredients as $ingredient) {
+                $this->stock->move($ingredient, -$requirements[$ingredient->id], $user->id, 'ingredient usage', $sale);
             }
 
             $sale->payments()->create([
@@ -153,8 +175,15 @@ final class Checkout
             }
 
             foreach ($sale->items()->orderBy('product_id')->get() as $item) {
+                if ($item->uses_recipe) {
+                    continue;
+                }
+
                 $product = Product::query()->whereKey($item->product_id)->lockForUpdate()->firstOrFail();
-                $this->stock->move($product, $item->quantity, $user->id, $status, $sale, $reason);
+
+                if (! $product->recipeIngredients()->exists()) {
+                    $this->stock->move($product, $item->quantity, $user->id, $status, $sale, $reason);
+                }
             }
 
             foreach ($payments as $payment) {

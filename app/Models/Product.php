@@ -20,6 +20,7 @@ class Product extends Model
         'selling_price',
         'stock_quantity',
         'minimum_stock',
+        'ingredient_unit',
         'is_active',
     ];
 
@@ -56,6 +57,24 @@ class Product extends Model
     public function supplier(): BelongsTo
     {
         return $this->belongsTo(Supplier::class);
+    }
+
+    /** @return HasMany<RecipeIngredient, $this> */
+    public function recipeIngredients(): HasMany
+    {
+        return $this->hasMany(RecipeIngredient::class);
+    }
+
+    /** @return non-negative-int */
+    public function availableToSell(): int
+    {
+        if ($this->recipeIngredients->isEmpty()) {
+            return $this->stock_quantity;
+        }
+
+        return max(0, $this->recipeIngredients->min(fn (RecipeIngredient $line) => $line->ingredient->is_active
+            ? intdiv($line->ingredient->stock_quantity, $line->quantity)
+            : 0));
     }
 
     /** @return HasMany<SaleItem, $this> */

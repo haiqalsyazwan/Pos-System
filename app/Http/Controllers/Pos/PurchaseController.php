@@ -145,9 +145,9 @@ class PurchaseController extends Controller
         $editing = $purchase ? $purchase->status === 'pending' && Gate::allows('edit purchases') : Gate::allows('create purchases');
 
         return Inertia::render('pos/purchase', [
-            'purchase' => $purchase?->load(['supplier:id,name', 'items.product:id,name,sku']),
-            'receipts' => $purchase?->receipts()->with(['product:id,name,sku', 'user:id,name'])->latest('id')->paginate(20),
-            'products' => $editing ? Product::query()->where('is_active', true)->orderBy('name')->get(['id', 'name', 'sku', 'cost_price']) : [],
+            'purchase' => $purchase?->load(['supplier:id,name', 'items.product:id,name,sku,ingredient_unit']),
+            'receipts' => $purchase?->receipts()->with(['product:id,name,sku,ingredient_unit', 'user:id,name'])->latest('id')->paginate(20),
+            'products' => $editing ? Product::query()->where('is_active', true)->doesntHave('recipeIngredients')->orderBy('name')->get(['id', 'name', 'sku', 'cost_price', 'ingredient_unit']) : [],
             'suppliers' => $editing ? Supplier::query()->where('is_active', true)->orderBy('name')->get(['id', 'name']) : [],
             'today' => today()->toDateString(),
         ]);
@@ -185,6 +185,13 @@ class PurchaseController extends Controller
                 'purchase_number' => 'P-'.Str::ulid(),
                 'status' => 'pending',
             ]);
+            $products = Product::query()->whereIn('id', array_column($items, 'product_id'))
+                ->withExists('recipeIngredients')->orderBy('id')->lockForUpdate()->get();
+
+            if ($products->contains('recipe_ingredients_exists', true)) {
+                throw ValidationException::withMessages(['items' => 'Order the ingredients for a recipe rather than the prepared product.']);
+            }
+
             $purchase->fill([
                 'supplier_id' => $data['supplier_id'],
                 'purchase_date' => $data['purchase_date'],

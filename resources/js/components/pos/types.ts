@@ -22,6 +22,7 @@ export type Product = Choice & {
     cost_price?: Amount;
     stock_quantity: number;
     minimum_stock: number;
+    ingredient_unit?: string | null;
     is_active: boolean;
 };
 export type Shift = {

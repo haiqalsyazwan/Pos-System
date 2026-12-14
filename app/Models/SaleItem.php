@@ -13,6 +13,7 @@ class SaleItem extends Model
         'product_name',
         'product_sku',
         'quantity',
+        'uses_recipe',
         'unit_price',
         'discount_amount',
         'subtotal',
@@ -22,6 +23,7 @@ class SaleItem extends Model
     {
         return [
             'quantity' => 'integer',
+            'uses_recipe' => 'boolean',
             'unit_price' => 'decimal:2',
             'discount_amount' => 'decimal:2',
             'subtotal' => 'decimal:2',

@@ -32,7 +32,7 @@ class OperationsController extends Controller
         $todaySales = (clone $sales)->where('created_at', '>=', $today)->where('status', 'completed');
         $payments = $user->can('view payments') ? $this->paymentQuery($user) : Payment::query()->whereRaw('1 = 0');
         $todayPayments = (clone $payments)->where('paid_at', '>=', $today);
-        $lowStock = $user->can('view inventory') ? Product::query()->where('is_active', true)->whereColumn('stock_quantity', '<=', 'minimum_stock') : null;
+        $lowStock = $user->can('view inventory') ? Product::query()->where('is_active', true)->doesntHave('recipeIngredients')->whereColumn('stock_quantity', '<=', 'minimum_stock') : null;
 
         $lastWeek = (clone $payments)->where('paid_at', '>=', $today->subDays(6))->get(['paid_at', 'amount'])
             ->groupBy(fn (Payment $payment) => $payment->paid_at?->toDateString() ?? '');
@@ -115,7 +115,8 @@ class OperationsController extends Controller
     public function inventory(Request $request): Response
     {
         $search = trim($request->string('q')->substr(0, 100)->toString());
-        $products = Product::query();
+        $products = Product::query()->doesntHave('recipeIngredients');
+        $wasteOnly = $request->boolean('waste');
 
         if ($search !== '') {
             $products->where(fn ($query) => $query->where('name', 'like', "%{$search}%")->orWhere('sku', 'like', "%{$search}%"));
@@ -123,9 +124,10 @@ class OperationsController extends Controller
 
         return Inertia::render('pos/inventory', [
             'products' => $products->orderBy('name')->paginate(20)->withQueryString(),
-            'activity' => InventoryMovement::query()->with(['product:id,name', 'user:id,name'])->latest('id')
+            'activity' => InventoryMovement::query()->with(['product:id,name,ingredient_unit', 'user:id,name'])
+                ->when($wasteOnly, fn ($query) => $query->where('type', 'waste'))->latest('id')
                 ->paginate(10, ['*'], 'activity')->withQueryString(),
-            'filters' => ['q' => $search],
+            'filters' => ['q' => $search, 'waste' => $wasteOnly],
         ]);
     }
 
@@ -133,17 +135,23 @@ class OperationsController extends Controller
     {
         /** @var User $user */
         $user = $request->user();
+        $waste = $request->route('adjustment') === 'waste';
         $data = $request->validate([
-            'quantity' => ['required', 'integer', 'between:-999999,999999', 'not_in:0'],
+            'quantity' => ['required', 'integer', $waste ? 'between:1,999999' : 'between:-999999,999999', 'not_in:0'],
             'reason' => ['required', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($product, $ledger, $data, $user): void {
+        DB::transaction(function () use ($product, $ledger, $data, $user, $waste): void {
             $locked = Product::query()->lockForUpdate()->whereKey($product->getKey())->firstOrFail();
-            $ledger->move($locked, $data['quantity'], $user->id, 'adjustment', notes: $data['reason']);
+            if ($locked->recipeIngredients()->exists()) {
+                throw ValidationException::withMessages(['stock' => 'Record stock changes against the ingredients for this recipe.']);
+            }
+
+            $quantity = (int) $data['quantity'];
+            $ledger->move($locked, $waste ? -$quantity : $quantity, $user->id, $waste ? 'waste' : 'adjustment', notes: $data['reason']);
         }, 3);
 
-        return back()->with('notice', 'Stock adjustment recorded.');
+        return back()->with('notice', $waste ? 'Waste recorded.' : 'Stock adjustment recorded.');
     }
 
     public function reports(Request $request): Response

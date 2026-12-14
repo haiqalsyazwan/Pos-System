@@ -19,7 +19,7 @@ import {
 type Item = {
     id: number;
     product_id: number;
-    product: Choice & { sku: string };
+    product: Choice & { sku: string; ingredient_unit: string | null };
     quantity: number;
     quantity_received: number;
     unit_cost: Amount;
@@ -36,10 +36,14 @@ type Purchase = {
     items: Item[];
     total_amount: Amount;
 };
-type Option = Choice & { sku: string; cost_price: Amount };
+type Option = Choice & {
+    sku: string;
+    cost_price: Amount;
+    ingredient_unit: string | null;
+};
 type Receipt = {
     id: number;
-    product: Choice & { sku: string };
+    product: Choice & { sku: string; ingredient_unit: string | null };
     user: Choice;
     quantity: number;
     created_at: string;
@@ -101,7 +105,12 @@ function ReceiveDelivery({
 
                         return (
                             <tr key={item.id}>
-                                <td>{item.product.name}</td>
+                                <td>
+                                    {item.product.name}
+                                    {item.product.ingredient_unit
+                                        ? ` (${item.product.ingredient_unit})`
+                                        : ''}
+                                </td>
                                 <td>{remaining}</td>
                                 <td>
                                     <input
@@ -393,6 +402,9 @@ export default function PurchasePage({
                                                 >
                                                     {product.name} ·{' '}
                                                     {product.sku}
+                                                    {product.ingredient_unit
+                                                        ? ` · ${product.ingredient_unit}`
+                                                        : ''}
                                                 </option>
                                             ))}
                                         </select>
@@ -521,7 +533,12 @@ export default function PurchasePage({
                             >
                                 {purchase.items.map((item) => (
                                     <tr key={item.id}>
-                                        <td>{item.product.name}</td>
+                                        <td>
+                                            {item.product.name}
+                                            {item.product.ingredient_unit
+                                                ? ` (${item.product.ingredient_unit})`
+                                                : ''}
+                                        </td>
                                         <td>{item.quantity}</td>
                                         <td>{item.quantity_received}</td>
                                         <td>
